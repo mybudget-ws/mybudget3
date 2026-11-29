@@ -1,3 +1,4 @@
+
 <script setup>
 import VueApexCharts from 'vue3-apexcharts';
 import api from '~/lib/api';
@@ -7,6 +8,7 @@ import { useAuth } from '~/composables/use_auth';
 import { useChart } from '~/composables/use_chart';
 import { useDevice } from '~/composables/use_device';
 import { useFilterOrder } from '~/composables/use_filter_order';
+import { currenciesDisplayItems } from '~/lib/helper_ui';
 
 const { isMobile } = useDevice();
 
@@ -39,6 +41,9 @@ const {
 } = useChart();
 
 const CHART_TYPE = 'line';
+const currenciesOptions = computed(
+  () => currenciesDisplayItems(currencies.value)
+);
 
 const FILTER_QUERY_KEYS = [
   'kinds',
@@ -51,6 +56,11 @@ const FILTER_QUERY_KEYS = [
 const isLoading = ref(true);
 const isError = ref(false);
 const chartData = ref({});
+
+const currencies = ref([]);
+const selectedCurrency = ref(null);
+const isCurrencyReady = ref(false);
+const isSavingCurrency = ref(false);
 
 const categories = computed(() => chartData.value.categories ?? []);
 
@@ -163,11 +173,16 @@ const clearAllFilters = () => {
 };
 
 const load = async () => {
+  if (!token.value || !isCurrencyReady.value) return;
+
   isLoading.value = true;
   isError.value = false;
 
   try {
-    const result = await api.chartBalances(token.value, filters.value);
+    const result = await api.chartBalances(token.value, {
+      ...filters.value,
+      currency: selectedCurrency.value,
+    });
 
     if (result) {
       chartData.value = result;
@@ -181,6 +196,48 @@ const load = async () => {
     isLoading.value = false;
   }
 };
+
+const loadCurrencyOptions = async () => {
+  try {
+    const [profile, currencyList] = await Promise.all([
+      api.fetchProfile(token.value),
+      api.currencies(),
+    ]);
+
+    currencies.value = currencyList;
+    selectedCurrency.value = profile.defaultCurrency?.name;
+    isCurrencyReady.value = true;
+
+    await load();
+  } catch (err) {
+    console.error(err);
+    isError.value = true;
+    isLoading.value = false;
+  }
+};
+
+const onCurrencyChange = async (currency) => {
+  if (!currency || currency === selectedCurrency.value) return;
+
+  isSavingCurrency.value = true;
+
+  try {
+    await api.updateProfile(token.value, {
+      currency,
+    });
+
+    selectedCurrency.value = currency;
+    await load();
+  } catch (err) {
+    console.error(err);
+  } finally {
+    isSavingCurrency.value = false;
+  }
+};
+
+onMounted(() => {
+  if (token.value) loadCurrencyOptions();
+});
 
 onMounted(() => {
   if (!import.meta.client) return;
@@ -354,6 +411,21 @@ const chartOptions = computed(() => ({
           >
             Операции
           </NuxtLink>
+
+          <select
+            class='form-select form-select-sm w-auto ms-auto'
+            :value='selectedCurrency ?? ""'
+            :disabled='!currencies.length || isSavingCurrency'
+            @change='onCurrencyChange($event.target.value)'
+          >
+            <option
+              v-for='currency in currenciesOptions'
+              :key='currency.value'
+              :value='currency.value'
+            >
+              {{ currency.name }}
+            </option>
+          </select>
         </div>
 
         <div class='card-body'>
