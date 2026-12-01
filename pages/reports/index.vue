@@ -413,7 +413,7 @@ const chartOptions = computed(() => ({
           </NuxtLink>
 
           <select
-            v-if='currenciesOptions.length > 0'
+            v-if='isCurrencyReady'
             class='form-select form-select-sm w-auto ms-auto'
             :value='selectedCurrency ?? ""'
             :disabled='!currencies.length || isSavingCurrency'
@@ -492,6 +492,7 @@ const chartOptions = computed(() => ({
                   <Amount
                     v-if='account.startBalance !== null'
                     :value='account.startBalance'
+                    :currency='selectedCurrency'
                   />
                 </div>
 
@@ -500,19 +501,21 @@ const chartOptions = computed(() => ({
                     Изменение
                   </span>
 
-                  <span
-                    :class='{
-                      "text-success": account.change > 0,
-                      "text-danger": account.change < 0,
-                    }'
-                  >
-                    <span v-if='account.change > 0'>+</span>
+                  <Amount
+                    is-sign
+                    is-color
+                    :value='account.change || 0'
+                    :currency='selectedCurrency'
+                  />
+                </div>
 
-                    <Amount
-                      v-if='account.change !== null'
-                      :value='account.change'
-                    />
-                  </span>
+                <div class='d-flex justify-content-end gap-3'>
+                  <Amount
+                    is-sign
+                    is-color
+                    :value='((account.change || 0) / (account.startBalance || 0)) * 100'
+                    currency='&nbsp;&nbsp;&nbsp;&nbsp;%'
+                  />
                 </div>
 
                 <div class='d-flex align-items-center justify-content-between gap-3'>
@@ -523,6 +526,7 @@ const chartOptions = computed(() => ({
                   <Amount
                     v-if='account.endBalance !== null'
                     :value='account.endBalance'
+                    :currency='selectedCurrency'
                   />
                 </div>
               </div>
@@ -535,6 +539,7 @@ const chartOptions = computed(() => ({
               Нет данных за выбранный период
             </div>
           </div>
+
           <div v-else class='advanced-table'>
             <div class='table-responsive'>
               <table class='table table-vcenter table-selectable'>
@@ -543,6 +548,7 @@ const chartOptions = computed(() => ({
                     <th>Название счета</th>
                     <th class='w-1 text-nowrap text-end'>Начало периода</th>
                     <th class='w-1 text-nowrap text-end'>Изменение</th>
+                    <th class='w-1 text-nowrap text-end'>%</th>
                     <th class='w-1 text-nowrap text-end'>Итого</th>
                   </tr>
                 </thead>
@@ -553,38 +559,35 @@ const chartOptions = computed(() => ({
                     :key='`${account.name}-${index}`'
                   >
                     <td>
-                      <span class='fw-medium'>
-                        {{ account.name }}
-                      </span>
+                      {{ account.name }}
                     </td>
 
                     <td class='text-nowrap text-end'>
                       <Amount
-                        v-if='account.startBalance !== null'
-                        :value='account.startBalance'
+                        :currency='selectedCurrency'
+                        :value='account.startBalance || 0'
                       />
                     </td>
 
                     <td class='text-nowrap text-end'>
-                      <span
-                        :class='{
-                          "text-success": account.change > 0,
-                          "text-danger": account.change < 0,
-                        }'
-                      >
-                        <span v-if='account.change > 0'>+</span>
-
-                        <Amount
-                          v-if='account.change !== null'
-                          :value='account.change'
-                        />
-                      </span>
+                      <Amount
+                        is-sign
+                        is-color
+                        :value='account.change || 0'
+                      />
+                    </td>
+                    <td class='text-nowrap text-end'>
+                      <Amount
+                        is-sign
+                        is-color
+                        :value='((account.change || 0) / (account.startBalance || 0)) * 100'
+                      />  
                     </td>
 
                     <td class='text-nowrap text-end'>
                       <Amount
-                        v-if='account.endBalance !== null'
-                        :value='account.endBalance'
+                        :currency='selectedCurrency'
+                        :value='account.endBalance || 0'
                       />
                     </td>
                   </tr>
