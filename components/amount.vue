@@ -14,6 +14,10 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  isSign: {
+    type: Boolean,
+    default: false,
+  },
   copyable: {
     type: Boolean,
     default: false,
@@ -73,7 +77,8 @@ const onClick = async () => {
     @click='onClick'
   >
     <span class='font-monospace'>
-      {{ formatAmount(props.value) }}
+      <span v-if='props.value > 0 && props.isSign'>+</span>
+      <span>{{ formatAmount(props.value) }}</span>
     </span>
 
     <span v-if='props.currency' class='text-secondary fw-light ms-2'>
