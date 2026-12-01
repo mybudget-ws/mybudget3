@@ -8,7 +8,7 @@ import { useAuth } from '~/composables/use_auth';
 import { useChart } from '~/composables/use_chart';
 import { useDevice } from '~/composables/use_device';
 import { useFilterOrder } from '~/composables/use_filter_order';
-import { currenciesDisplayItems } from '~/lib/helper_ui';
+import { currenciesDisplayItemsMini } from '~/lib/helper_ui';
 
 const { isMobile } = useDevice();
 
@@ -42,7 +42,7 @@ const {
 
 const CHART_TYPE = 'line';
 const currenciesOptions = computed(
-  () => currenciesDisplayItems(currencies.value)
+  () => currenciesDisplayItemsMini(currencies.value)
 );
 
 const FILTER_QUERY_KEYS = [
@@ -413,6 +413,7 @@ const chartOptions = computed(() => ({
           </NuxtLink>
 
           <select
+            v-if='currenciesOptions.length > 0'
             class='form-select form-select-sm w-auto ms-auto'
             :value='selectedCurrency ?? ""'
             :disabled='!currencies.length || isSavingCurrency'
