@@ -1,3 +1,4 @@
+
 <script setup>
 import VueApexCharts from 'vue3-apexcharts';
 import api from '~/lib/api';
@@ -7,6 +8,7 @@ import { useAuth } from '~/composables/use_auth';
 import { useChart } from '~/composables/use_chart';
 import { useDevice } from '~/composables/use_device';
 import { useFilterOrder } from '~/composables/use_filter_order';
+import { currenciesDisplayItemsMini } from '~/lib/helper_ui';
 
 const { isMobile } = useDevice();
 
@@ -39,6 +41,9 @@ const {
 } = useChart();
 
 const CHART_TYPE = 'line';
+const currenciesOptions = computed(
+  () => currenciesDisplayItemsMini(currencies.value)
+);
 
 const FILTER_QUERY_KEYS = [
   'kinds',
@@ -51,6 +56,11 @@ const FILTER_QUERY_KEYS = [
 const isLoading = ref(true);
 const isError = ref(false);
 const chartData = ref({});
+
+const currencies = ref([]);
+const selectedCurrency = ref(null);
+const isCurrencyReady = ref(false);
+const isSavingCurrency = ref(false);
 
 const categories = computed(() => chartData.value.categories ?? []);
 
@@ -97,6 +107,34 @@ const chartDashArray = computed(() => {
   });
 });
 
+// Таблица балансов по каждому счету.
+const balanceRows = computed(() => {
+  const accounts = chartData.value.series ?? [];
+
+  return accounts.map((account) => {
+    const data = account.data ?? [];
+
+    const startBalance = data.length
+      ? Number(data[0] ?? 0)
+      : null;
+
+    const endBalance = data.length
+      ? Number(data[data.length - 1] ?? 0)
+      : null;
+
+    const change = startBalance !== null && endBalance !== null
+      ? endBalance - startBalance
+      : null;
+
+    return {
+      name: account.name,
+      startBalance,
+      change,
+      endBalance,
+    };
+  });
+});
+
 const selectedAccounts = ref([]);
 const selectedCategories = ref([]);
 const selectedKinds = ref([]);
@@ -135,11 +173,16 @@ const clearAllFilters = () => {
 };
 
 const load = async () => {
+  if (!token.value || !isCurrencyReady.value) return;
+
   isLoading.value = true;
   isError.value = false;
 
   try {
-    const result = await api.chartBalances(token.value, filters.value);
+    const result = await api.chartBalances(token.value, {
+      ...filters.value,
+      currency: selectedCurrency.value,
+    });
 
     if (result) {
       chartData.value = result;
@@ -153,6 +196,48 @@ const load = async () => {
     isLoading.value = false;
   }
 };
+
+const loadCurrencyOptions = async () => {
+  try {
+    const [profile, currencyList] = await Promise.all([
+      api.fetchProfile(token.value),
+      api.currencies(),
+    ]);
+
+    currencies.value = currencyList;
+    selectedCurrency.value = profile.defaultCurrency?.name;
+    isCurrencyReady.value = true;
+
+    await load();
+  } catch (err) {
+    console.error(err);
+    isError.value = true;
+    isLoading.value = false;
+  }
+};
+
+const onCurrencyChange = async (currency) => {
+  if (!currency || currency === selectedCurrency.value) return;
+
+  isSavingCurrency.value = true;
+
+  try {
+    await api.updateProfile(token.value, {
+      currency,
+    });
+
+    selectedCurrency.value = currency;
+    await load();
+  } catch (err) {
+    console.error(err);
+  } finally {
+    isSavingCurrency.value = false;
+  }
+};
+
+onMounted(() => {
+  if (token.value) loadCurrencyOptions();
+});
 
 onMounted(() => {
   if (!import.meta.client) return;
@@ -315,6 +400,7 @@ const chartOptions = computed(() => ({
         />
       </div>
 
+      <!-- График балансов -->
       <div class='card mt-3'>
         <div class='card-header'>
           <h3 class='card-title'>Баланс</h3>
@@ -325,6 +411,22 @@ const chartOptions = computed(() => ({
           >
             Операции
           </NuxtLink>
+
+          <select
+            v-if='isCurrencyReady'
+            class='form-select form-select-sm w-auto ms-auto'
+            :value='selectedCurrency ?? ""'
+            :disabled='!currencies.length || isSavingCurrency'
+            @change='onCurrencyChange($event.target.value)'
+          >
+            <option
+              v-for='currency in currenciesOptions'
+              :key='currency.value'
+              :value='currency.value'
+            >
+              {{ currency.name }}
+            </option>
+          </select>
         </div>
 
         <div class='card-body'>
@@ -353,6 +455,161 @@ const chartOptions = computed(() => ({
             title='Не удалось загрузить график'
             description='Попробуйте обновить страницу'
           />
+        </div>
+      </div>
+
+      <!-- Балансы по счетам -->
+      <div class='card mt-3'>
+        <div class='card-header'>
+          <h3 class='card-title'>Баланс по счетам</h3>
+        </div>
+
+        <div v-if='isLoading' class='card-body text-center'>
+          <PlaceholderLoading />
+        </div>
+
+        <div v-else-if='!isError'>
+          <!-- Мобильный список -->
+          <div
+            v-if='isMobile'
+            class='list-group list-group-flush'
+          >
+            <div
+              v-for='(account, index) in balanceRows'
+              :key='`${account.name}-${index}`'
+              class='list-group-item px-3 py-3'
+            >
+              <div class='fw-medium text-truncate mb-2'>
+                {{ account.name }}
+              </div>
+
+              <div class='d-flex flex-column gap-2'>
+                <div class='d-flex align-items-center justify-content-between gap-3'>
+                  <span class='text-secondary'>
+                    Начало периода
+                  </span>
+
+                  <Amount
+                    v-if='account.startBalance !== null'
+                    :value='account.startBalance'
+                    :currency='selectedCurrency'
+                  />
+                </div>
+
+                <div class='d-flex align-items-center justify-content-between gap-3'>
+                  <span class='text-secondary'>
+                    Изменение
+                  </span>
+
+                  <Amount
+                    is-sign
+                    is-color
+                    :value='account.change || 0'
+                    :currency='selectedCurrency'
+                  />
+                </div>
+
+                <div class='d-flex justify-content-end gap-3'>
+                  <Amount
+                    is-sign
+                    is-color
+                    :value='((account.change || 0) / (account.startBalance || 0)) * 100'
+                    currency='&nbsp;&nbsp;&nbsp;&nbsp;%'
+                  />
+                </div>
+
+                <div class='d-flex align-items-center justify-content-between gap-3'>
+                  <span class='text-secondary'>
+                    Итого
+                  </span>
+
+                  <Amount
+                    v-if='account.endBalance !== null'
+                    :value='account.endBalance'
+                    :currency='selectedCurrency'
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div
+              v-if='!balanceRows.length'
+              class='text-center text-secondary py-4'
+            >
+              Нет данных за выбранный период
+            </div>
+          </div>
+
+          <div v-else class='advanced-table'>
+            <div class='table-responsive'>
+              <table class='table table-vcenter table-selectable'>
+                <thead>
+                  <tr>
+                    <th>Название счета</th>
+                    <th class='w-1 text-nowrap text-end'>Начало периода</th>
+                    <th class='w-1 text-nowrap text-end'>Изменение</th>
+                    <th class='w-1 text-nowrap text-end'>%</th>
+                    <th class='w-1 text-nowrap text-end'>Итого</th>
+                  </tr>
+                </thead>
+
+                <tbody class='table-tbody'>
+                  <tr
+                    v-for='(account, index) in balanceRows'
+                    :key='`${account.name}-${index}`'
+                  >
+                    <td>
+                      {{ account.name }}
+                    </td>
+
+                    <td class='text-nowrap text-end'>
+                      <Amount
+                        :currency='selectedCurrency'
+                        :value='account.startBalance || 0'
+                      />
+                    </td>
+
+                    <td class='text-nowrap text-end'>
+                      <Amount
+                        is-sign
+                        is-color
+                        :value='account.change || 0'
+                      />
+                    </td>
+                    <td class='text-nowrap text-end'>
+                      <Amount
+                        is-sign
+                        is-color
+                        :value='((account.change || 0) / (account.startBalance || 0)) * 100'
+                      />  
+                    </td>
+
+                    <td class='text-nowrap text-end'>
+                      <Amount
+                        :currency='selectedCurrency'
+                        :value='account.endBalance || 0'
+                      />
+                    </td>
+                  </tr>
+
+                  <tr v-if='!balanceRows.length'>
+                    <td
+                      colspan='4'
+                      class='text-center text-secondary py-4'
+                    >
+                      Нет данных за выбранный период
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div v-else class='card-body text-center'>
+          <div class='text-danger'>
+            Не удалось загрузить данные
+          </div>
         </div>
       </div>
     </div>
