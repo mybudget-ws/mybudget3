@@ -468,7 +468,7 @@ const chartOptions = computed(() => ({
           <PlaceholderLoading />
         </div>
 
-        <div v-else-if='!isError'>
+        <div v-else-if='!isError' class='card-table'>
           <!-- Мобильный список -->
           <div
             v-if='isMobile'
