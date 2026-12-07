@@ -8,7 +8,7 @@ import { useAuth } from '~/composables/use_auth';
 import { useChart } from '~/composables/use_chart';
 import { useDevice } from '~/composables/use_device';
 import { useFilterOrder } from '~/composables/use_filter_order';
-import { currenciesDisplayItemsMini } from '~/lib/helper_ui';
+import ReportsCurrencySelect from '~/pages/reports/currency_select.vue';
 
 const { isMobile } = useDevice();
 
@@ -52,11 +52,7 @@ const FILTER_QUERY_KEYS = [
 const isLoading = ref(true);
 const isError = ref(false);
 const chartData = ref({});
-
-const currencies = ref([]);
 const selectedCurrency = ref(null);
-const isCurrencyReady = ref(false);
-const isSavingCurrency = ref(false);
 
 const currenciesOptions = computed(
   () => currenciesDisplayItemsMini(currencies.value)
@@ -170,7 +166,7 @@ const clearAllFilters = () => {
 };
 
 const load = async () => {
-  if (!token.value || !isCurrencyReady.value) return;
+  if (!token.value || !selectedCurrency.value) return;
 
   isLoading.value = true;
   isError.value = false;
@@ -194,47 +190,12 @@ const load = async () => {
   }
 };
 
-const loadCurrencyOptions = async () => {
-  try {
-    const [profile, currencyList] = await Promise.all([
-      api.fetchProfile(token.value),
-      api.currencies(),
-    ]);
-
-    currencies.value = currencyList;
-    selectedCurrency.value = profile.defaultCurrency?.name;
-    isCurrencyReady.value = true;
-
-    await load();
-  } catch (err) {
-    console.error(err);
-    isError.value = true;
-    isLoading.value = false;
-  }
-};
-
-const onCurrencyChange = async (currency) => {
+const onCurrencyChange = (currency) => {
   if (!currency || currency === selectedCurrency.value) return;
 
-  isSavingCurrency.value = true;
-
-  try {
-    await api.updateProfile(token.value, {
-      currency,
-    });
-
-    selectedCurrency.value = currency;
-    await load();
-  } catch (err) {
-    console.error(err);
-  } finally {
-    isSavingCurrency.value = false;
-  }
+  selectedCurrency.value = currency;
+  load();
 };
-
-onMounted(() => {
-  if (token.value) loadCurrencyOptions();
-});
 
 onMounted(() => {
   if (!import.meta.client) return;
@@ -268,9 +229,8 @@ onMounted(() => {
 watch(
   () => route.query,
   () => {
-    if (token.value) load();
-  },
-  { immediate: true }
+    load();
+  }
 );
 
 const chartOptions = computed(() => ({
@@ -408,21 +368,10 @@ const chartOptions = computed(() => ({
             Операции
           </NuxtLink>
 
-          <select
-            v-if='isCurrencyReady'
-            class='form-select form-select-sm w-auto ms-auto'
-            :value='selectedCurrency ?? ""'
-            :disabled='!currencies.length || isSavingCurrency'
-            @change='onCurrencyChange($event.target.value)'
-          >
-            <option
-              v-for='currency in currenciesOptions'
-              :key='currency.value'
-              :value='currency.value'
-            >
-              {{ currency.name }}
-            </option>
-          </select>
+          <ReportsCurrencySelect
+            class='ms-auto'
+            @change='onCurrencyChange'
+          />
         </div>
 
         <div class='card-body'>
@@ -535,6 +484,7 @@ const chartOptions = computed(() => ({
             </div>
           </div>
 
+          <!-- Десктопная таблица -->
           <div v-else class='advanced-table'>
             <div class='table-responsive'>
               <table class='table table-vcenter table-selectable'>
@@ -570,6 +520,7 @@ const chartOptions = computed(() => ({
                         is-color
                         :currency='selectedCurrency'
                         :value='account.change || 0'
+                        :currency='selectedCurrency'
                       />
                     </td>
 
@@ -599,67 +550,4 @@ const chartOptions = computed(() => ({
                     </td>
                   </tr>
                 </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
 
-        <div v-else class='card-body text-center'>
-          <div class='text-danger'>
-            Не удалось загрузить данные
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div
-      v-show='!isMobile'
-      class='col-sm-12 col-lg-3 col-xl-2'
-    >
-      <div class='filter-list'>
-        <div
-          v-for='filter in filterOrder'
-          :key='filter'
-          class='filter-item'
-          :class='{ "filter-item-dragging": draggedFilter === filter }'
-          @dragover.prevent='onFilterDragOver(filter)'
-        >
-          <FilterKinds
-            v-if='filter === "kinds"'
-            @update:items='onKindsChange'
-            @drag-start='onFilterDragStart("kinds", $event)'
-            @drag-end='onFilterDragEnd'
-          />
-
-          <FilterAccounts
-            v-else-if='filter === "accounts"'
-            @update:items='onAccountsChange'
-            @drag-start='onFilterDragStart("accounts", $event)'
-            @drag-end='onFilterDragEnd'
-          />
-
-          <FilterCategories
-            v-else-if='filter === "categories"'
-            @update:items='onCategoriesChange'
-            @drag-start='onFilterDragStart("categories", $event)'
-            @drag-end='onFilterDragEnd'
-          />
-
-          <FilterProjects
-            v-else-if='filter === "projects"'
-            @update:items='onProjectsChange'
-            @drag-start='onFilterDragStart("projects", $event)'
-            @drag-end='onFilterDragEnd'
-          />
-
-          <FilterProperties
-            v-else-if='filter === "properties"'
-            @update:items='onPropertiesChange'
-            @drag-start='onFilterDragStart("properties", $event)'
-            @drag-end='onFilterDragEnd'
-          />
-        </div>
-      </div>
-    </div>
-  </div>
-</template>
