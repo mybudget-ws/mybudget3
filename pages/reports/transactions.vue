@@ -135,7 +135,6 @@ const load = async () => {
   if (!token.value || !selectedCurrency.value) return;
 
   const currentRequestId = ++requestId;
-
   isLoading.value = true;
   isError.value = false;
 
@@ -144,7 +143,6 @@ const load = async () => {
       ...filters.value,
       currency: selectedCurrency.value,
     });
-
     if (currentRequestId !== requestId) return;
 
     if (result) {
