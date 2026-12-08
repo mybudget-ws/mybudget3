@@ -1,5 +1,7 @@
 <script setup>
 import VueApexCharts from 'vue3-apexcharts';
+
+import ReportsCurrencySelect from '~/pages/reports/currency_select.vue';
 import api from '~/lib/api';
 import { CHART_COLORS, REPORTS_CHART_STORAGE_KEY } from '~/lib/consts';
 import { useAuth } from '~/composables/use_auth';
@@ -10,6 +12,8 @@ import { useFilterOrder } from '~/composables/use_filter_order';
 const route = useRoute();
 const router = useRouter();
 const { token } = useAuth();
+const { isMobile } = useDevice();
+
 const {
   CHART_HEIGHT,
   CHART_LABEL_COLOR,
@@ -23,7 +27,7 @@ const {
   onPropertyClick,
   onKindClick,
 } = useChart();
-// В отчётах период выбирается в шапке, поэтому фильтр "period" скрыт.
+
 const {
   filterOrder,
   draggedFilter,
@@ -33,27 +37,44 @@ const {
 } = useFilterOrder({ exclude: ['period'] });
 
 const CHART_TYPE = 'bar';
+const FILTER_QUERY_KEYS = [
+  'kinds',
+  'accounts',
+  'categories',
+  'projects',
+  'properties',
+];
 
-const FILTER_QUERY_KEYS = ['kinds', 'accounts', 'categories', 'projects', 'properties'];
-
-const isLoading = ref(true);
-const isError = ref(false);
 const chartData = ref({});
+const isError = ref(false);
+const isLoading = ref(true);
+const isShowMobileFilters = ref(false);
+const selectedAccounts = ref([]);
+const selectedCategories = ref([]);
+const selectedCurrency = ref(null);
+const selectedKinds = ref([]);
+const selectedProjects = ref([]);
+const selectedProperties = ref([]);
 
-const { isMobile } = useDevice();
 const series = computed(() => chartData.value.series);
+
 const categories = computed(() => chartData.value.categories);
 
-// ---------------------
-// Сводная таблица
-// ---------------------
-// Считаем по модулю: знак для отображения задаётся отдельно (sign),
-// чтобы расходы всегда были красными, а доходы зелёными.
+const summaryRows = computed(() => {
+  if (!series.value?.length) return [];
+
+  return [
+    { title: 'Доход', sign: 1, ...calcStats(findSeries(/доход/i)?.data) },
+    { title: 'Расход', sign: -1, ...calcStats(findSeries(/расход/i)?.data) },
+  ];
+});
+
 const calcStats = (data = []) => {
   const values = data
     .map(Number)
     .filter((v) => !Number.isNaN(v))
     .map(Math.abs);
+
   if (!values.length) return { min: null, max: null, avg: null };
 
   const sum = values.reduce((acc, v) => acc + v, 0);
@@ -65,25 +86,7 @@ const calcStats = (data = []) => {
   };
 };
 
-// Ищем серию по названию. Если не нашли (например, выбран фильтр только по
-// доходам), строка покажет прочерки.
 const findSeries = (pattern) => (series.value || []).find((s) => pattern.test(s.name));
-
-const summaryRows = computed(() => {
-  if (!series.value?.length) return [];
-
-  return [
-    { title: 'Доход', sign: 1, ...calcStats(findSeries(/доход/i)?.data) },
-    { title: 'Расход', sign: -1, ...calcStats(findSeries(/расход/i)?.data) },
-  ];
-});
-
-const selectedAccounts = ref([]);
-const selectedCategories = ref([]);
-const selectedKinds = ref([]);
-const selectedProjects = ref([]);
-const selectedProperties = ref([]);
-const isShowMobileFilters = ref(false);
 
 const onAccountsChange = (accounts) => {
   selectedAccounts.value = accounts;
@@ -105,7 +108,6 @@ const onKindsChange = (kinds) => {
   selectedKinds.value = kinds;
 };
 
-// Сбрасываем только фильтры, период и выбранный график остаются.
 const clearAllFilters = () => {
   const nextQuery = { ...route.query };
 
@@ -125,31 +127,53 @@ onMounted(() => {
   );
 });
 
+let requestId = 0;
+
 const load = async () => {
+  if (!token.value || !selectedCurrency.value) return;
+
+  const currentRequestId = ++requestId;
   isLoading.value = true;
   isError.value = false;
 
   try {
-    const result = await api.chartTransactions(token.value, filters.value);
+    const result = await api.chartTransactions(token.value, {
+      ...filters.value,
+      currency: selectedCurrency.value,
+    });
+    if (currentRequestId !== requestId) return;
+
     if (result) {
       chartData.value = result;
     } else {
       isError.value = true;
     }
   } catch (err) {
+    if (currentRequestId !== requestId) return;
+
     console.error(err);
     isError.value = true;
   } finally {
-    isLoading.value = false;
+    if (currentRequestId === requestId) {
+      isLoading.value = false;
+    }
   }
 };
 
+const onCurrencyChange = (currency) => {
+  selectedCurrency.value = currency;
+};
+
 watch(
-  () => route.query,
-  () => {
-    if (token.value) load();
-  },
-  { immediate: true }
+  [
+    () => route.query,
+    selectedCurrency,
+  ],
+  load,
+  {
+    immediate: true,
+    deep: true,
+  }
 );
 
 const chartOptions = computed(() => ({
@@ -158,7 +182,7 @@ const chartOptions = computed(() => ({
     fontFamily: 'inherit',
     height: CHART_HEIGHT,
     parentHeightOffset: 0,
-    toolbar: { show: false, },
+    toolbar: { show: false },
     animations: { enabled: false },
   },
   colors: CHART_COLORS,
@@ -176,7 +200,7 @@ const chartOptions = computed(() => ({
       top: -20,
       right: 0,
       left: -4,
-      bottom: -4
+      bottom: -4,
     },
     strokeDashArray: 4,
   },
@@ -189,7 +213,7 @@ const chartOptions = computed(() => ({
       padding: 0,
       style: {
         colors: CHART_LABEL_COLOR,
-      }
+      },
     },
     tooltip: { enabled: false },
   },
@@ -218,17 +242,12 @@ const chartOptions = computed(() => ({
     },
     itemMargin: {
       horizontal: 8,
-      vertical: 8
+      vertical: 8,
     },
     labels: {
       colors: CHART_LABEL_COLOR,
     },
   },
-  // labels: [
-  //   '2020-06-21', '2020-06-22', '2020-06-23', '2020-06-24',
-  //   '2020-06-25', '2020-06-26', '2020-06-27', '2020-06-28',
-  //   '2020-06-29', '2020-06-30', '2020-07-01', '2020-07-02'
-  // ],
 }));
 </script>
 
@@ -244,6 +263,7 @@ const chartOptions = computed(() => ({
     @projects-change='onProjectsChange'
     @properties-change='onPropertiesChange'
   />
+
   <div class='row'>
     <div class='col-sm-12 col-lg-9 col-xl-10'>
       <div class='card'>
@@ -278,8 +298,15 @@ const chartOptions = computed(() => ({
           >
             Баланс
           </NuxtLink>
+
           <h3 class='card-title ms-3'>Операции</h3>
+
+          <ReportsCurrencySelect
+            class='ms-auto'
+            @change='onCurrencyChange'
+          />
         </div>
+
         <div class='card-body'>
           <div
             v-if='isLoading'
@@ -288,6 +315,7 @@ const chartOptions = computed(() => ({
           >
             <PlaceholderLoading />
           </div>
+
           <div v-else-if='!isError' class='w-full'>
             <VueApexCharts
               :type='CHART_TYPE'
@@ -296,6 +324,7 @@ const chartOptions = computed(() => ({
               :series='series'
             />
           </div>
+
           <AlertWarning
             v-else
             title='Не удалось загрузить график'
@@ -304,7 +333,6 @@ const chartOptions = computed(() => ({
         </div>
       </div>
 
-      <!-- Сводка -->
       <div v-if='!isLoading && !isError' class='card mt-3'>
         <div class='card-header'>
           <h3 class='card-title'>Сводка</h3>
@@ -331,7 +359,7 @@ const chartOptions = computed(() => ({
                       v-if='row.min !== null'
                       is-color
                       :value='row.min * row.sign'
-                      :currency='filters.currency'
+                      :currency='selectedCurrency'
                     />
                     <span v-else class='text-secondary'>—</span>
                   </td>
@@ -341,7 +369,7 @@ const chartOptions = computed(() => ({
                       v-if='row.max !== null'
                       is-color
                       :value='row.max * row.sign'
-                      :currency='filters.currency'
+                      :currency='selectedCurrency'
                     />
                     <span v-else class='text-secondary'>—</span>
                   </td>
@@ -351,7 +379,7 @@ const chartOptions = computed(() => ({
                       v-if='row.avg !== null'
                       is-color
                       :value='row.avg * row.sign'
-                      :currency='filters.currency'
+                      :currency='selectedCurrency'
                     />
                     <span v-else class='text-secondary'>—</span>
                   </td>
@@ -362,6 +390,7 @@ const chartOptions = computed(() => ({
         </div>
       </div>
     </div>
+
     <div
       v-show='!isMobile'
       class='col-sm-12 col-lg-3 col-xl-2'

@@ -1,6 +1,7 @@
-
 <script setup>
 import VueApexCharts from 'vue3-apexcharts';
+
+import ReportsCurrencySelect from '~/pages/reports/currency_select.vue';
 import api from '~/lib/api';
 import { CHART_COLORS, REPORTS_CHART_STORAGE_KEY } from '~/lib/consts';
 import { xaxisFormatter } from '~/lib/helper_date';
@@ -8,22 +9,11 @@ import { useAuth } from '~/composables/use_auth';
 import { useChart } from '~/composables/use_chart';
 import { useDevice } from '~/composables/use_device';
 import { useFilterOrder } from '~/composables/use_filter_order';
-import { currenciesDisplayItemsMini } from '~/lib/helper_ui';
 
-const { isMobile } = useDevice();
-
-const {
-  filterOrder,
-  draggedFilter,
-  onFilterDragStart,
-  onFilterDragOver,
-  onFilterDragEnd,
-} = useFilterOrder({ exclude: ['period'] });
-
-const isShowMobileFilters = ref(false);
 const route = useRoute();
 const router = useRouter();
 const { token } = useAuth();
+const { isMobile } = useDevice();
 
 const {
   CHART_LABEL_COLOR,
@@ -39,8 +29,17 @@ const {
   onKindClick,
 } = useChart();
 
-const CHART_TYPE = 'line';
+const {
+  filterOrder,
+  draggedFilter,
+  onFilterDragStart,
+  onFilterDragOver,
+  onFilterDragEnd,
+} = useFilterOrder({ exclude: ['period'] });
 
+const isShowMobileFilters = ref(false);
+
+const CHART_TYPE = 'line';
 const FILTER_QUERY_KEYS = [
   'kinds',
   'accounts',
@@ -49,18 +48,15 @@ const FILTER_QUERY_KEYS = [
   'properties',
 ];
 
-const isLoading = ref(true);
-const isError = ref(false);
 const chartData = ref({});
-
-const currencies = ref([]);
+const isError = ref(false);
+const isLoading = ref(true);
+const selectedAccounts = ref([]);
+const selectedCategories = ref([]);
 const selectedCurrency = ref(null);
-const isCurrencyReady = ref(false);
-const isSavingCurrency = ref(false);
-
-const currenciesOptions = computed(
-  () => currenciesDisplayItemsMini(currencies.value)
-);
+const selectedKinds = ref([]);
+const selectedProjects = ref([]);
+const selectedProperties = ref([]);
 
 const categories = computed(() => chartData.value.categories ?? []);
 
@@ -111,17 +107,14 @@ const balanceRows = computed(() => {
 
     const startBalance = data.length
       ? Number(data[0] ?? 0)
-      : null;
+      : 0;
 
     const endBalance = data.length
       ? Number(data[data.length - 1] ?? 0)
-      : null;
+      : 0;
 
-    const change = startBalance !== null && endBalance !== null
-      ? endBalance - startBalance
-      : null;
-
-    const changePercent = ((change || 0) / Math.abs(startBalance || 0)) * 100
+    const change = endBalance - startBalance;
+    const changePercent = (change / Math.abs(startBalance)) * 100
 
     return {
       name: account.name,
@@ -132,12 +125,6 @@ const balanceRows = computed(() => {
     };
   });
 });
-
-const selectedAccounts = ref([]);
-const selectedCategories = ref([]);
-const selectedKinds = ref([]);
-const selectedProjects = ref([]);
-const selectedProperties = ref([]);
 
 const onAccountsChange = (accounts) => {
   selectedAccounts.value = accounts;
@@ -170,7 +157,7 @@ const clearAllFilters = () => {
 };
 
 const load = async () => {
-  if (!token.value || !isCurrencyReady.value) return;
+  if (!token.value || !selectedCurrency.value) return;
 
   isLoading.value = true;
   isError.value = false;
@@ -194,47 +181,12 @@ const load = async () => {
   }
 };
 
-const loadCurrencyOptions = async () => {
-  try {
-    const [profile, currencyList] = await Promise.all([
-      api.fetchProfile(token.value),
-      api.currencies(),
-    ]);
-
-    currencies.value = currencyList;
-    selectedCurrency.value = profile.defaultCurrency?.name;
-    isCurrencyReady.value = true;
-
-    await load();
-  } catch (err) {
-    console.error(err);
-    isError.value = true;
-    isLoading.value = false;
-  }
-};
-
-const onCurrencyChange = async (currency) => {
+const onCurrencyChange = (currency) => {
   if (!currency || currency === selectedCurrency.value) return;
 
-  isSavingCurrency.value = true;
-
-  try {
-    await api.updateProfile(token.value, {
-      currency,
-    });
-
-    selectedCurrency.value = currency;
-    await load();
-  } catch (err) {
-    console.error(err);
-  } finally {
-    isSavingCurrency.value = false;
-  }
+  selectedCurrency.value = currency;
+  load();
 };
-
-onMounted(() => {
-  if (token.value) loadCurrencyOptions();
-});
 
 onMounted(() => {
   if (!import.meta.client) return;
@@ -268,9 +220,8 @@ onMounted(() => {
 watch(
   () => route.query,
   () => {
-    if (token.value) load();
-  },
-  { immediate: true }
+    load();
+  }
 );
 
 const chartOptions = computed(() => ({
@@ -408,21 +359,10 @@ const chartOptions = computed(() => ({
             Операции
           </NuxtLink>
 
-          <select
-            v-if='isCurrencyReady'
-            class='form-select form-select-sm w-auto ms-auto'
-            :value='selectedCurrency ?? ""'
-            :disabled='!currencies.length || isSavingCurrency'
-            @change='onCurrencyChange($event.target.value)'
-          >
-            <option
-              v-for='currency in currenciesOptions'
-              :key='currency.value'
-              :value='currency.value'
-            >
-              {{ currency.name }}
-            </option>
-          </select>
+          <ReportsCurrencySelect
+            class='ms-auto'
+            @change='onCurrencyChange'
+          />
         </div>
 
         <div class='card-body'>
@@ -484,7 +424,6 @@ const chartOptions = computed(() => ({
                   </span>
 
                   <Amount
-                    v-if='account.startBalance !== null'
                     :value='account.startBalance'
                     :currency='selectedCurrency'
                   />
@@ -499,13 +438,11 @@ const chartOptions = computed(() => ({
                     is-sign
                     is-color
                     :value='account.change || 0'
-                    :currency='selectedCurrency'
                   />
                 </div>
 
                 <div class='d-flex justify-content-end gap-3'>
                   <Amount
-                    v-if='account.changePercent !== null'
                     is-sign
                     is-color
                     :value='account.changePercent'
@@ -535,6 +472,7 @@ const chartOptions = computed(() => ({
             </div>
           </div>
 
+          <!-- Десктопная таблица -->
           <div v-else class='advanced-table'>
             <div class='table-responsive'>
               <table class='table table-vcenter table-selectable'>
