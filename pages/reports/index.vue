@@ -102,7 +102,30 @@ const chartDashArray = computed(() => {
 const balanceRows = computed(() => {
   const accounts = chartData.value.series ?? [];
 
-  return accounts.map((account) => {
+  if (!accounts.length) return [];
+
+  const totalData = totalBalance.value;
+
+  const totalStartBalance = totalData.length
+    ? Number(totalData[0] ?? 0)
+    : 0;
+
+  const totalEndBalance = totalData.length
+    ? Number(totalData[totalData.length - 1] ?? 0)
+    : 0;
+
+  const totalChange = totalEndBalance - totalStartBalance;
+  const totalChangePercent = (totalChange / Math.abs(totalStartBalance)) * 100;
+
+  const totalRow = {
+    name: 'Всего',
+    startBalance: totalStartBalance,
+    change: totalChange,
+    changePercent: totalChangePercent,
+    endBalance: totalEndBalance,
+  };
+
+  const accountRows = accounts.map((account) => {
     const data = account.data ?? [];
 
     const startBalance = data.length
@@ -114,7 +137,7 @@ const balanceRows = computed(() => {
       : 0;
 
     const change = endBalance - startBalance;
-    const changePercent = (change / Math.abs(startBalance)) * 100
+    const changePercent = (change / Math.abs(startBalance)) * 100;
 
     return {
       name: account.name,
@@ -124,6 +147,8 @@ const balanceRows = computed(() => {
       endBalance,
     };
   });
+
+  return [totalRow, ...accountRows];
 });
 
 const onAccountsChange = (accounts) => {
@@ -413,7 +438,10 @@ const chartOptions = computed(() => ({
               :key='`${account.name}-${index}`'
               class='list-group-item px-3 py-3'
             >
-              <div class='fw-medium text-truncate mb-2'>
+              <div
+                class='text-truncate mb-2'
+                :class='{ "fw-semibold": account.name === "Всего", "fw-medium": account.name !== "Всего" }'
+              >
                 {{ account.name }}
               </div>
 
@@ -492,7 +520,7 @@ const chartOptions = computed(() => ({
                     v-for='(account, index) in balanceRows'
                     :key='`${account.name}-${index}`'
                   >
-                    <td>
+                    <td :class='{ "fw-semibold": account.name === "Всего" }'>
                       {{ account.name }}
                     </td>
 
