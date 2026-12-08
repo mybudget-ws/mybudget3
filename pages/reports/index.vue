@@ -508,7 +508,6 @@ const chartOptions = computed(() => ({
                       <Amount
                         is-sign
                         is-color
-                        :currency='selectedCurrency'
                         :value='account.change'
                       />
                     </td>
