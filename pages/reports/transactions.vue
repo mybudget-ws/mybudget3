@@ -44,6 +44,40 @@ const { isMobile } = useDevice();
 const series = computed(() => chartData.value.series);
 const categories = computed(() => chartData.value.categories);
 
+// ---------------------
+// Сводная таблица
+// ---------------------
+// Считаем по модулю: знак для отображения задаётся отдельно (sign),
+// чтобы расходы всегда были красными, а доходы зелёными.
+const calcStats = (data = []) => {
+  const values = data
+    .map(Number)
+    .filter((v) => !Number.isNaN(v))
+    .map(Math.abs);
+  if (!values.length) return { min: null, max: null, avg: null };
+
+  const sum = values.reduce((acc, v) => acc + v, 0);
+
+  return {
+    min: Math.min(...values),
+    max: Math.max(...values),
+    avg: sum / values.length,
+  };
+};
+
+// Ищем серию по названию. Если не нашли (например, выбран фильтр только по
+// доходам), строка покажет прочерки.
+const findSeries = (pattern) => (series.value || []).find((s) => pattern.test(s.name));
+
+const summaryRows = computed(() => {
+  if (!series.value?.length) return [];
+
+  return [
+    { title: 'Доход', sign: 1, ...calcStats(findSeries(/доход/i)?.data) },
+    { title: 'Расход', sign: -1, ...calcStats(findSeries(/расход/i)?.data) },
+  ];
+});
+
 const selectedAccounts = ref([]);
 const selectedCategories = ref([]);
 const selectedKinds = ref([]);
@@ -267,6 +301,64 @@ const chartOptions = computed(() => ({
             title='Не удалось загрузить график'
             description='Попробуйте обновить страницу'
           />
+        </div>
+      </div>
+
+      <!-- Сводка -->
+      <div v-if='!isLoading && !isError' class='card mt-3'>
+        <div class='card-header'>
+          <h3 class='card-title'>Сводка</h3>
+        </div>
+
+        <div class='advanced-table'>
+          <div class='table-responsive'>
+            <table class='table table-vcenter table-selectable'>
+              <thead>
+                <tr>
+                  <th>Тип операции</th>
+                  <th class='w-1 text-nowrap text-end'>Минимум</th>
+                  <th class='w-1 text-nowrap text-end'>Максимум</th>
+                  <th class='w-1 text-nowrap text-end'>Среднее</th>
+                </tr>
+              </thead>
+
+              <tbody class='table-tbody'>
+                <tr v-for='row in summaryRows' :key='row.title'>
+                  <td>{{ row.title }}</td>
+
+                  <td class='text-nowrap text-end'>
+                    <Amount
+                      v-if='row.min !== null'
+                      is-color
+                      :value='row.min * row.sign'
+                      :currency='filters.currency'
+                    />
+                    <span v-else class='text-secondary'>—</span>
+                  </td>
+
+                  <td class='text-nowrap text-end'>
+                    <Amount
+                      v-if='row.max !== null'
+                      is-color
+                      :value='row.max * row.sign'
+                      :currency='filters.currency'
+                    />
+                    <span v-else class='text-secondary'>—</span>
+                  </td>
+
+                  <td class='text-nowrap text-end'>
+                    <Amount
+                      v-if='row.avg !== null'
+                      is-color
+                      :value='row.avg * row.sign'
+                      :currency='filters.currency'
+                    />
+                    <span v-else class='text-secondary'>—</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>
