@@ -121,9 +121,7 @@ const balanceRows = computed(() => {
       ? endBalance - startBalance
       : null;
 
-    const changePercent = startBalance
-      ? (change / Math.abs(startBalance)) * 100
-      : null;
+    const changePercent = ((change || 0) / Math.abs(startBalance || 0)) * 100
 
     return {
       name: account.name,
