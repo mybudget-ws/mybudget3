@@ -424,6 +424,7 @@ const chartOptions = computed(() => ({
                   </span>
 
                   <Amount
+                    is-color
                     :value='account.startBalance'
                     :currency='selectedCurrency'
                   />
@@ -437,7 +438,7 @@ const chartOptions = computed(() => ({
                   <Amount
                     is-sign
                     is-color
-                    :value='account.change || 0'
+                    :value='account.change'
                   />
                 </div>
 
@@ -456,7 +457,7 @@ const chartOptions = computed(() => ({
                   </span>
 
                   <Amount
-                    v-if='account.endBalance !== null'
+                    is-color
                     :value='account.endBalance'
                     :currency='selectedCurrency'
                   />
@@ -497,8 +498,9 @@ const chartOptions = computed(() => ({
 
                     <td class='text-nowrap text-end'>
                       <Amount
+                        is-color
                         :currency='selectedCurrency'
-                        :value='account.startBalance || 0'
+                        :value='account.startBalance'
                       />
                     </td>
 
@@ -507,13 +509,12 @@ const chartOptions = computed(() => ({
                         is-sign
                         is-color
                         :currency='selectedCurrency'
-                        :value='account.change || 0'
+                        :value='account.change'
                       />
                     </td>
 
                     <td class='text-nowrap text-end'>
                       <Amount
-                        v-if='account.changePercent !== null'
                         is-sign
                         is-color
                         :value='account.changePercent'
@@ -522,8 +523,9 @@ const chartOptions = computed(() => ({
 
                     <td class='text-nowrap text-end'>
                       <Amount
+                        is-color
                         :currency='selectedCurrency'
-                        :value='account.endBalance || 0'
+                        :value='account.endBalance'
                       />
                     </td>
                   </tr>
