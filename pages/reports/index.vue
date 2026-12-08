@@ -107,17 +107,14 @@ const balanceRows = computed(() => {
 
     const startBalance = data.length
       ? Number(data[0] ?? 0)
-      : null;
+      : 0;
 
     const endBalance = data.length
       ? Number(data[data.length - 1] ?? 0)
-      : null;
+      : 0;
 
-    const change = startBalance !== null && endBalance !== null
-      ? endBalance - startBalance
-      : null;
-
-    const changePercent = ((change || 0) / Math.abs(startBalance || 0)) * 100
+    const change = endBalance - startBalance;
+    const changePercent = (change / Math.abs(startBalance)) * 100
 
     return {
       name: account.name,
@@ -427,7 +424,6 @@ const chartOptions = computed(() => ({
                   </span>
 
                   <Amount
-                    v-if='account.startBalance !== null'
                     :value='account.startBalance'
                     :currency='selectedCurrency'
                   />
@@ -442,13 +438,11 @@ const chartOptions = computed(() => ({
                     is-sign
                     is-color
                     :value='account.change || 0'
-                    :currency='selectedCurrency'
                   />
                 </div>
 
                 <div class='d-flex justify-content-end gap-3'>
                   <Amount
-                    v-if='account.changePercent !== null'
                     is-sign
                     is-color
                     :value='account.changePercent'
