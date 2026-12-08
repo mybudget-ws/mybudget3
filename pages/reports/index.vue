@@ -12,7 +12,6 @@ import { currenciesDisplayItemsMini } from '~/lib/helper_ui';
 
 const { isMobile } = useDevice();
 
-// В отчётах период выбирается в шапке, поэтому фильтр "period" скрыт.
 const {
   filterOrder,
   draggedFilter,
@@ -41,9 +40,6 @@ const {
 } = useChart();
 
 const CHART_TYPE = 'line';
-const currenciesOptions = computed(
-  () => currenciesDisplayItemsMini(currencies.value)
-);
 
 const FILTER_QUERY_KEYS = [
   'kinds',
@@ -62,9 +58,12 @@ const selectedCurrency = ref(null);
 const isCurrencyReady = ref(false);
 const isSavingCurrency = ref(false);
 
+const currenciesOptions = computed(
+  () => currenciesDisplayItemsMini(currencies.value)
+);
+
 const categories = computed(() => chartData.value.categories ?? []);
 
-// Суммируем балансы всех счетов на каждую дату.
 const totalBalance = computed(() => {
   const accounts = chartData.value.series ?? [];
 
@@ -75,7 +74,6 @@ const totalBalance = computed(() => {
   });
 });
 
-// Добавляем общую сумму первой серией.
 const series = computed(() => {
   const accounts = chartData.value.series ?? [];
 
@@ -88,26 +86,23 @@ const series = computed(() => {
   ];
 });
 
-// Цвета счетов сохраняются, линия "Всего" получает secondary.
 const chartColors = computed(() => {
   const accounts = chartData.value.series ?? [];
 
   return [
-    'var(--tblr-secondary)', // CHART_COLORS[0]
+    'var(--tblr-secondary)',
     ...accounts.map((_, index) => {
       return CHART_COLORS[index % CHART_COLORS.length];
     }),
   ];
 });
 
-// Пунктир только у вычислимой серии "Всего".
 const chartDashArray = computed(() => {
   return series.value.map((item) => {
     return item.name === 'Всего' ? 6 : 0;
   });
 });
 
-// Таблица балансов по каждому счету.
 const balanceRows = computed(() => {
   const accounts = chartData.value.series ?? [];
 
@@ -126,10 +121,13 @@ const balanceRows = computed(() => {
       ? endBalance - startBalance
       : null;
 
+    const changePercent = ((change || 0) / Math.abs(startBalance || 0)) * 100
+
     return {
       name: account.name,
       startBalance,
       change,
+      changePercent,
       endBalance,
     };
   });
@@ -161,7 +159,6 @@ const onKindsChange = (kinds) => {
   selectedKinds.value = kinds;
 };
 
-// Сбрасываем только фильтры, период и выбранный график остаются.
 const clearAllFilters = () => {
   const nextQuery = { ...route.query };
 
@@ -400,7 +397,6 @@ const chartOptions = computed(() => ({
         />
       </div>
 
-      <!-- График балансов -->
       <div class='card mt-3'>
         <div class='card-header'>
           <h3 class='card-title'>Баланс</h3>
@@ -458,7 +454,6 @@ const chartOptions = computed(() => ({
         </div>
       </div>
 
-      <!-- Балансы по счетам -->
       <div class='card mt-3'>
         <div class='card-header'>
           <h3 class='card-title'>Баланс по счетам</h3>
@@ -469,7 +464,6 @@ const chartOptions = computed(() => ({
         </div>
 
         <div v-else-if='!isError' class='card-table'>
-          <!-- Мобильный список -->
           <div
             v-if='isMobile'
             class='list-group list-group-flush'
@@ -511,9 +505,10 @@ const chartOptions = computed(() => ({
 
                 <div class='d-flex justify-content-end gap-3'>
                   <Amount
+                    v-if='account.changePercent !== null'
                     is-sign
                     is-color
-                    :value='((account.change || 0) / (account.startBalance || 0)) * 100'
+                    :value='account.changePercent'
                     currency='&nbsp;&nbsp;&nbsp;&nbsp;%'
                   />
                 </div>
@@ -573,15 +568,18 @@ const chartOptions = computed(() => ({
                       <Amount
                         is-sign
                         is-color
+                        :currency='selectedCurrency'
                         :value='account.change || 0'
                       />
                     </td>
+
                     <td class='text-nowrap text-end'>
                       <Amount
+                        v-if='account.changePercent !== null'
                         is-sign
                         is-color
-                        :value='((account.change || 0) / (account.startBalance || 0)) * 100'
-                      />  
+                        :value='account.changePercent'
+                      />
                     </td>
 
                     <td class='text-nowrap text-end'>
@@ -594,7 +592,7 @@ const chartOptions = computed(() => ({
 
                   <tr v-if='!balanceRows.length'>
                     <td
-                      colspan='4'
+                      colspan='5'
                       class='text-center text-secondary py-4'
                     >
                       Нет данных за выбранный период
