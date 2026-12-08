@@ -52,3 +52,13 @@ useSeoMeta({
     </div>
   </article>
 </template>
+
+<style>
+.prose img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.5rem auto;
+  border-radius: 0.5rem;
+}
+</style>
