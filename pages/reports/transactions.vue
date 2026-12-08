@@ -315,7 +315,7 @@ const chartOptions = computed(() => ({
             <table class='table table-vcenter table-selectable'>
               <thead>
                 <tr>
-                  <th/>
+                  <th>Тип операции</th>
                   <th class='w-1 text-nowrap text-end'>Минимум</th>
                   <th class='w-1 text-nowrap text-end'>Максимум</th>
                   <th class='w-1 text-nowrap text-end'>Среднее</th>
