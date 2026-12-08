@@ -1,4 +1,3 @@
-
 <script setup>
 import VueApexCharts from 'vue3-apexcharts';
 import api from '~/lib/api';
@@ -53,11 +52,6 @@ const isLoading = ref(true);
 const isError = ref(false);
 const chartData = ref({});
 const selectedCurrency = ref(null);
-
-const currenciesOptions = computed(
-  () => currenciesDisplayItemsMini(currencies.value)
-);
-
 const categories = computed(() => chartData.value.categories ?? []);
 
 const totalBalance = computed(() => {
@@ -520,7 +514,6 @@ const chartOptions = computed(() => ({
                         is-color
                         :currency='selectedCurrency'
                         :value='account.change || 0'
-                        :currency='selectedCurrency'
                       />
                     </td>
 
@@ -550,4 +543,67 @@ const chartOptions = computed(() => ({
                     </td>
                   </tr>
                 </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
 
+        <div v-else class='card-body text-center'>
+          <div class='text-danger'>
+            Не удалось загрузить данные
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div
+      v-show='!isMobile'
+      class='col-sm-12 col-lg-3 col-xl-2'
+    >
+      <div class='filter-list'>
+        <div
+          v-for='filter in filterOrder'
+          :key='filter'
+          class='filter-item'
+          :class='{ "filter-item-dragging": draggedFilter === filter }'
+          @dragover.prevent='onFilterDragOver(filter)'
+        >
+          <FilterKinds
+            v-if='filter === "kinds"'
+            @update:items='onKindsChange'
+            @drag-start='onFilterDragStart("kinds", $event)'
+            @drag-end='onFilterDragEnd'
+          />
+
+          <FilterAccounts
+            v-else-if='filter === "accounts"'
+            @update:items='onAccountsChange'
+            @drag-start='onFilterDragStart("accounts", $event)'
+            @drag-end='onFilterDragEnd'
+          />
+
+          <FilterCategories
+            v-else-if='filter === "categories"'
+            @update:items='onCategoriesChange'
+            @drag-start='onFilterDragStart("categories", $event)'
+            @drag-end='onFilterDragEnd'
+          />
+
+          <FilterProjects
+            v-else-if='filter === "projects"'
+            @update:items='onProjectsChange'
+            @drag-start='onFilterDragStart("projects", $event)'
+            @drag-end='onFilterDragEnd'
+          />
+
+          <FilterProperties
+            v-else-if='filter === "properties"'
+            @update:items='onPropertiesChange'
+            @drag-start='onFilterDragStart("properties", $event)'
+            @drag-end='onFilterDragEnd'
+          />
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
