@@ -1,5 +1,6 @@
 <script setup>
 import VueApexCharts from 'vue3-apexcharts';
+
 import ReportsCurrencySelect from '~/pages/reports/currency_select.vue';
 import api from '~/lib/api';
 import { CHART_COLORS, REPORTS_CHART_STORAGE_KEY } from '~/lib/consts';
@@ -10,8 +11,8 @@ import { useFilterOrder } from '~/composables/use_filter_order';
 
 const route = useRoute();
 const router = useRouter();
-
 const { token } = useAuth();
+const { isMobile } = useDevice();
 
 const {
   CHART_HEIGHT,
@@ -36,7 +37,6 @@ const {
 } = useFilterOrder({ exclude: ['period'] });
 
 const CHART_TYPE = 'bar';
-
 const FILTER_QUERY_KEYS = [
   'kinds',
   'accounts',
@@ -45,15 +45,29 @@ const FILTER_QUERY_KEYS = [
   'properties',
 ];
 
-const isLoading = ref(true);
-const isError = ref(false);
 const chartData = ref({});
+const isError = ref(false);
+const isLoading = ref(true);
+const isShowMobileFilters = ref(false);
+const selectedAccounts = ref([]);
+const selectedCategories = ref([]);
 const selectedCurrency = ref(null);
-
-const { isMobile } = useDevice();
+const selectedKinds = ref([]);
+const selectedProjects = ref([]);
+const selectedProperties = ref([]);
 
 const series = computed(() => chartData.value.series);
+
 const categories = computed(() => chartData.value.categories);
+
+const summaryRows = computed(() => {
+  if (!series.value?.length) return [];
+
+  return [
+    { title: 'Доход', sign: 1, ...calcStats(findSeries(/доход/i)?.data) },
+    { title: 'Расход', sign: -1, ...calcStats(findSeries(/расход/i)?.data) },
+  ];
+});
 
 const calcStats = (data = []) => {
   const values = data
@@ -73,22 +87,6 @@ const calcStats = (data = []) => {
 };
 
 const findSeries = (pattern) => (series.value || []).find((s) => pattern.test(s.name));
-
-const summaryRows = computed(() => {
-  if (!series.value?.length) return [];
-
-  return [
-    { title: 'Доход', sign: 1, ...calcStats(findSeries(/доход/i)?.data) },
-    { title: 'Расход', sign: -1, ...calcStats(findSeries(/расход/i)?.data) },
-  ];
-});
-
-const selectedAccounts = ref([]);
-const selectedCategories = ref([]);
-const selectedKinds = ref([]);
-const selectedProjects = ref([]);
-const selectedProperties = ref([]);
-const isShowMobileFilters = ref(false);
 
 const onAccountsChange = (accounts) => {
   selectedAccounts.value = accounts;

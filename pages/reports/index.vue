@@ -1,5 +1,7 @@
 <script setup>
 import VueApexCharts from 'vue3-apexcharts';
+
+import ReportsCurrencySelect from '~/pages/reports/currency_select.vue';
 import api from '~/lib/api';
 import { CHART_COLORS, REPORTS_CHART_STORAGE_KEY } from '~/lib/consts';
 import { xaxisFormatter } from '~/lib/helper_date';
@@ -7,22 +9,11 @@ import { useAuth } from '~/composables/use_auth';
 import { useChart } from '~/composables/use_chart';
 import { useDevice } from '~/composables/use_device';
 import { useFilterOrder } from '~/composables/use_filter_order';
-import ReportsCurrencySelect from '~/pages/reports/currency_select.vue';
 
-const { isMobile } = useDevice();
-
-const {
-  filterOrder,
-  draggedFilter,
-  onFilterDragStart,
-  onFilterDragOver,
-  onFilterDragEnd,
-} = useFilterOrder({ exclude: ['period'] });
-
-const isShowMobileFilters = ref(false);
 const route = useRoute();
 const router = useRouter();
 const { token } = useAuth();
+const { isMobile } = useDevice();
 
 const {
   CHART_LABEL_COLOR,
@@ -38,8 +29,17 @@ const {
   onKindClick,
 } = useChart();
 
-const CHART_TYPE = 'line';
+const {
+  filterOrder,
+  draggedFilter,
+  onFilterDragStart,
+  onFilterDragOver,
+  onFilterDragEnd,
+} = useFilterOrder({ exclude: ['period'] });
 
+const isShowMobileFilters = ref(false);
+
+const CHART_TYPE = 'line';
 const FILTER_QUERY_KEYS = [
   'kinds',
   'accounts',
@@ -48,10 +48,16 @@ const FILTER_QUERY_KEYS = [
   'properties',
 ];
 
-const isLoading = ref(true);
-const isError = ref(false);
 const chartData = ref({});
+const isError = ref(false);
+const isLoading = ref(true);
+const selectedAccounts = ref([]);
+const selectedCategories = ref([]);
 const selectedCurrency = ref(null);
+const selectedKinds = ref([]);
+const selectedProjects = ref([]);
+const selectedProperties = ref([]);
+
 const categories = computed(() => chartData.value.categories ?? []);
 
 const totalBalance = computed(() => {
@@ -122,12 +128,6 @@ const balanceRows = computed(() => {
     };
   });
 });
-
-const selectedAccounts = ref([]);
-const selectedCategories = ref([]);
-const selectedKinds = ref([]);
-const selectedProjects = ref([]);
-const selectedProperties = ref([]);
 
 const onAccountsChange = (accounts) => {
   selectedAccounts.value = accounts;
