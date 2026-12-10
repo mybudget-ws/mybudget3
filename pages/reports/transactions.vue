@@ -1,7 +1,6 @@
 <script setup>
 import VueApexCharts from 'vue3-apexcharts';
-
-import ReportsCurrencySelect from '~/pages/reports/currency_select.vue';
+import CurrencySelect from '~/pages/reports/currency_select.vue';
 import api from '~/lib/api';
 import { CHART_COLORS, REPORTS_CHART_STORAGE_KEY } from '~/lib/consts';
 import { useAuth } from '~/composables/use_auth';
@@ -301,8 +300,8 @@ const chartOptions = computed(() => ({
 
           <h3 class='card-title ms-3'>Операции</h3>
 
-          <ReportsCurrencySelect
-            class='ms-auto'
+          <CurrencySelect
+            mini
             @change='onCurrencyChange'
           />
         </div>

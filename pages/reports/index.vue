@@ -1,7 +1,6 @@
 <script setup>
 import VueApexCharts from 'vue3-apexcharts';
-
-import ReportsCurrencySelect from '~/pages/reports/currency_select.vue';
+import CurrencySelect from '~/pages/reports/currency_select.vue';
 import api from '~/lib/api';
 import { CHART_COLORS, REPORTS_CHART_STORAGE_KEY } from '~/lib/consts';
 import { xaxisFormatter } from '~/lib/helper_date';
@@ -359,8 +358,8 @@ const chartOptions = computed(() => ({
             Операции
           </NuxtLink>
 
-          <ReportsCurrencySelect
-            class='ms-auto'
+          <CurrencySelect
+            mini
             @change='onCurrencyChange'
           />
         </div>
