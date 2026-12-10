@@ -1,3 +1,4 @@
+
 <script setup>
 import VueApexCharts from 'vue3-apexcharts';
 
@@ -60,22 +61,15 @@ const series = computed(() => chartData.value.series);
 
 const categories = computed(() => chartData.value.categories);
 
-const summaryRows = computed(() => {
-  if (!series.value?.length) return [];
-
-  return [
-    { title: 'Доход', sign: 1, ...calcStats(findSeries(/доход/i)?.data) },
-    { title: 'Расход', sign: -1, ...calcStats(findSeries(/расход/i)?.data) },
-  ];
-});
-
 const calcStats = (data = []) => {
   const values = data
     .map(Number)
     .filter((v) => !Number.isNaN(v))
     .map(Math.abs);
 
-  if (!values.length) return { min: null, max: null, avg: null };
+  if (!values.length) {
+    return { min: null, max: null, avg: null };
+  }
 
   const sum = values.reduce((acc, v) => acc + v, 0);
 
@@ -86,7 +80,22 @@ const calcStats = (data = []) => {
   };
 };
 
-const findSeries = (pattern) => (series.value || []).find((s) => pattern.test(s.name));
+const findSeries = (pattern) => {
+  return (series.value || []).find((s) => pattern.test(s.name));
+};
+
+const summaryRows = computed(() => {
+  if (!series.value?.length) return [];
+
+  return [
+    { title: 'Доход', sign: 1, ...calcStats(findSeries(/доход/i)?.data) },
+    { title: 'Расход', sign: -1, ...calcStats(findSeries(/расход/i)?.data) },
+  ].filter((row) => {
+    return [row.min, row.max, row.avg].some((value) => {
+      return value !== null && value !== 0;
+    });
+  });
+});
 
 const onAccountsChange = (accounts) => {
   selectedAccounts.value = accounts;
@@ -141,6 +150,7 @@ const load = async () => {
       ...filters.value,
       currency: selectedCurrency.value,
     });
+
     if (currentRequestId !== requestId) return;
 
     if (result) {
@@ -333,7 +343,10 @@ const chartOptions = computed(() => ({
         </div>
       </div>
 
-      <div v-if='!isLoading && !isError' class='card mt-3'>
+      <div
+        v-if='!isLoading && !isError && summaryRows.length'
+        class='card mt-3'
+      >
         <div class='card-header'>
           <h3 class='card-title'>Сводка</h3>
         </div>
@@ -351,7 +364,10 @@ const chartOptions = computed(() => ({
               </thead>
 
               <tbody class='table-tbody'>
-                <tr v-for='row in summaryRows' :key='row.title'>
+                <tr
+                  v-for='row in summaryRows'
+                  :key='row.title'
+                >
                   <td>{{ row.title }}</td>
 
                   <td class='text-nowrap text-end'>
