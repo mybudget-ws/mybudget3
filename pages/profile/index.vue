@@ -1,32 +1,29 @@
+
 <script setup>
 import { useAuth } from '~/composables/use_auth';
-import { currenciesDisplayItems } from '~/lib/helper_ui';
+import CurrencySelect from '~/pages/reports/currency_select.vue';
 import api from '~/lib/api';
-
 definePageMeta({
   middleware: ['authenticated']
 });
 
 const { token, isSignedIn, signOut } = useAuth();
+
 const email = ref('');
-const currencies = ref([]);
 const selectedCurrency = ref(null);
+const currencySelect = ref(null);
 const isLoading = ref(true);
 const isSaving = ref(false);
 const saveError = ref('');
 const saveSuccess = ref(false);
 
+let errorTimeoutId;
+let successTimeoutId;
+
 const onSignOut = () => {
   signOut();
   navigateTo('/');
 };
-
-let errorTimeoutId;
-let successTimeoutId;
-
-const currenciesOptions = computed(
-  () => currenciesDisplayItems(currencies.value)
-);
 
 const showError = (message) => {
   saveError.value = message;
@@ -69,12 +66,13 @@ const onSubmit = async () => {
   isSaving.value = true;
 
   try {
-    await api.updateProfile(token.value, {
-      currency: selectedCurrency.value
-    });
+    const success = await currencySelect.value?.save();
 
-    showSuccess();
-
+    if (success) {
+      showSuccess();
+    } else {
+      showError('Не удалось сохранить изменения');
+    }
   } catch (e) {
     console.error(e);
     showError('Не удалось сохранить изменения');
@@ -84,18 +82,10 @@ const onSubmit = async () => {
 };
 
 onMounted(async () => {
-  isLoading.value = true;
-
   try {
-    const [profile, currencyList] = await Promise.all([
-      api.fetchProfile(token.value),
-      api.currencies()
-    ]);
+    const profile = await api.fetchProfile(token.value);
 
-    currencies.value = currencyList;
-    selectedCurrency.value = profile.defaultCurrency?.name;
     email.value = profile.email;
-
   } catch (e) {
     console.error(e);
   } finally {
@@ -108,10 +98,13 @@ onMounted(async () => {
   <div class='card'>
     <div class='row g-0'>
       <ProfileMenu />
+
       <div class='col-sm-12 col-lg-9 col-xl-10'>
         <div class='card-body'>
           <h1>Ваш профиль</h1>
+
           <PlaceholderLoading v-if='isLoading' />
+
           <div v-else>
             <div class='row mb-3'>
               <div class='col-md-6 col-lg-4'>
@@ -122,24 +115,21 @@ onMounted(async () => {
                 />
               </div>
             </div>
+
             <div class='row mb-3'>
               <div class='col-md-6 col-lg-4'>
-                <select v-model='selectedCurrency' class='form-select'>
-                  <option disabled value=''>Выберите валюту</option>
-                  <option
-                    v-for='currency in currenciesOptions'
-                    :key='currency.value'
-                    :value='currency.value'
-                  >
-                    {{ currency.name }}
-                  </option>
-                </select>
+                <CurrencySelect
+                  ref='currencySelect'
+                  v-model='selectedCurrency'
+                  :auto-save='false'
+                />
 
                 <AlertDanger
                   v-if='saveError'
                   class='mt-2'
                   :description='saveError'
                 />
+
                 <AlertSuccess
                   v-if='saveSuccess'
                   class='mt-2'
@@ -147,7 +137,7 @@ onMounted(async () => {
                 />
               </div>
             </div>
-            
+
             <Button
               class='btn-primary'
               :loading='isSaving'
