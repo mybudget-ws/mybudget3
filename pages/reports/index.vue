@@ -46,6 +46,7 @@ const FILTER_QUERY_KEYS = [
   'projects',
   'properties',
 ];
+const TOTAL_LABEL = 'Всего';
 
 const chartData = ref({});
 const isError = ref(false);
@@ -74,7 +75,7 @@ const series = computed(() => {
 
   return [
     {
-      name: 'Всего',
+      name: TOTAL_LABEL,
       data: totalBalance.value,
     },
     ...accounts,
@@ -94,7 +95,7 @@ const chartColors = computed(() => {
 
 const chartDashArray = computed(() => {
   return series.value.map((item) => {
-    return item.name === 'Всего' ? 6 : 0;
+    return item.name === TOTAL_LABEL ? 6 : 0;
   });
 });
 
@@ -117,7 +118,7 @@ const balanceRows = computed(() => {
   const totalChangePercent = (totalChange / Math.abs(totalStartBalance)) * 100;
 
   const totalRow = {
-    name: 'Всего',
+    name: TOTAL_LABEL,
     startBalance: totalStartBalance,
     change: totalChange,
     changePercent: totalChangePercent,
@@ -437,10 +438,7 @@ const chartOptions = computed(() => ({
               :key='`${account.name}-${index}`'
               class='list-group-item px-3 py-3'
             >
-              <div
-                class='text-truncate mb-2'
-                :class='{ "fw-semibold": account.name === "Всего", "fw-medium": account.name !== "Всего" }'
-              >
+              <div class='fw-medium text-truncate mb-2'>
                 {{ account.name }}
               </div>
 
@@ -519,7 +517,7 @@ const chartOptions = computed(() => ({
                     v-for='(account, index) in balanceRows'
                     :key='`${account.name}-${index}`'
                   >
-                    <td :class='{ "fw-semibold": account.name === "Всего" }'>
+                    <td :class='{ "fw-bold": account.name === TOTAL_LABEL }'>
                       {{ account.name }}
                     </td>
 
