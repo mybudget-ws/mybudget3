@@ -1,31 +1,57 @@
+
 <script setup>
 import api from '~/lib/api';
 import { useAuth } from '~/composables/use_auth';
-import { currenciesDisplayItemsMini } from '~/lib/helper_ui';
+import {
+  currenciesDisplayItems,
+  currenciesDisplayItemsMini
+} from '~/lib/helper_ui';
 
-const emit = defineEmits(['change']);
+const props = defineProps({
+  mini: {
+    type: Boolean,
+    default: false
+  },
+  autoSave: {
+    type: Boolean,
+    default: true
+  },
+  modelValue: {
+    type: String,
+    default: null
+  }
+});
+
+const emit = defineEmits(['update:modelValue', 'change']);
 
 const { token } = useAuth();
 
 const currencies = ref([]);
-const selectedCurrency = ref(null);
+const selectedCurrency = ref(props.modelValue);
 const isLoading = ref(true);
 const isSaving = ref(false);
 
-const currenciesOptions = computed(
-  () => currenciesDisplayItemsMini(currencies.value)
-);
+const currenciesOptions = computed(() => {
+  const formatter = props.mini
+    ? currenciesDisplayItemsMini
+    : currenciesDisplayItems;
+
+  return formatter(currencies.value);
+});
 
 const load = async () => {
   try {
     const [profile, currencyList] = await Promise.all([
       api.fetchProfile(token.value),
-      api.currencies(),
+      api.currencies()
     ]);
 
     currencies.value = currencyList;
-    selectedCurrency.value = profile.defaultCurrency?.name;
 
+    selectedCurrency.value =
+      props.modelValue ?? profile.defaultCurrency?.name;
+
+    emit('update:modelValue', selectedCurrency.value);
     emit('change', selectedCurrency.value);
   } catch (err) {
     console.error(err);
@@ -37,12 +63,23 @@ const load = async () => {
 const onChange = async (currency) => {
   if (!currency || currency === selectedCurrency.value) return;
 
+  if (!props.autoSave) {
+    selectedCurrency.value = currency;
+
+    emit('update:modelValue', currency);
+    emit('change', currency);
+
+    return;
+  }
+
   isSaving.value = true;
 
   try {
     await api.updateProfile(token.value, { currency });
 
     selectedCurrency.value = currency;
+
+    emit('update:modelValue', currency);
     emit('change', currency);
   } catch (err) {
     console.error(err);
@@ -51,15 +88,47 @@ const onChange = async (currency) => {
   }
 };
 
+const save = async () => {
+  if (!selectedCurrency.value) return false;
+
+  isSaving.value = true;
+
+  try {
+    await api.updateProfile(token.value, {
+      currency: selectedCurrency.value
+    });
+
+    emit('change', selectedCurrency.value);
+
+    return true;
+  } catch (err) {
+    console.error(err);
+
+    return false;
+  } finally {
+    isSaving.value = false;
+  }
+};
+
+defineExpose({
+  save,
+  isSaving
+});
+
 onMounted(() => {
-  if (token.value) load();
+  if (token.value) {
+    load();
+  } else {
+    isLoading.value = false;
+  }
 });
 </script>
 
 <template>
   <select
     v-if='!isLoading'
-    class='form-select form-select-sm w-auto ms-auto'
+    class='form-select'
+    :class='{ "form-select-sm w-auto ms-auto": mini }'
     :value='selectedCurrency ?? ""'
     :disabled='!currencies.length || isSaving'
     @change='onChange($event.target.value)'
