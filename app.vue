@@ -142,7 +142,7 @@ watch(() => route.fullPath, closeMenu)
                 <span class='ms-2 d-none d-xl-block'>Вход</span>
               </NuxtLink>
               <NuxtLink v-if='isSignedIn' to='/profile' class='nav-link'>
-                <IconUserCircle stroke-width='1' />
+                <IconUserCircle size='20' stroke-width='1' />
               </NuxtLink>
             </div>
           </div>
