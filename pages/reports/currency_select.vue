@@ -125,8 +125,23 @@ onMounted(() => {
 </script>
 
 <template>
+  <div
+    v-if='isLoading'
+    class='placeholder-glow'
+    :class='{ "ms-auto": mini }'
+  >
+    <span
+      class='placeholder rounded'
+      :class='mini ? "placeholder-sm" : ""'
+      :style='{
+        width: mini ? "110px" : "100%",
+        height: mini ? "32px" : "39px"
+      }'
+    />
+  </div>
+
   <select
-    v-if='!isLoading'
+    v-else
     class='form-select'
     :class='{ "form-select-sm w-auto ms-auto": mini }'
     :value='selectedCurrency ?? ""'
