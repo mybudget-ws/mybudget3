@@ -296,15 +296,13 @@ const chartOptions = computed(() => ({
           @property-click='onPropertyClick'
           @clear-all='clearAllFilters'
         />
-      </div>
 
-      <div class='card mt-3'>
-        <div class='card-header p-0 position-relative'>
-          <ul class='nav nav-tabs card-header-tabs bg-light w-100 m-0 pe-5 px-3 pt-2'>
+        <div class='card-header border-bottom-0 p-0 position-relative mt-2'>
+          <ul class='nav nav-tabs card-header-tabs bg-light w-100 m-0 pe-5 px-3 pt-2 rounded-0'>
             <li class='nav-item'>
               <NuxtLink
                 :to='{ path: "/reports", query: { ...route.query, period, chart: "balance" } }'
-                class='nav-link'
+                class='nav-link text-dark'
                 :class='{ active: route.query.chart !== "transactions" }'
               >
                 Баланс
@@ -314,7 +312,7 @@ const chartOptions = computed(() => ({
             <li class='nav-item'>
               <NuxtLink
                 :to='{ path: "/reports/transactions", query: { ...route.query, period, chart: "transactions" } }'
-                class='nav-link'
+                class='nav-link text-dark'
                 :class='{ active: route.query.chart === "transactions" }'
               >
                 Операции
@@ -471,3 +469,9 @@ const chartOptions = computed(() => ({
     </div>
   </div>
 </template>
+
+<style scoped>
+.nav-tabs .nav-link:hover {
+  color: #6c757d !important;
+}
+</style>
