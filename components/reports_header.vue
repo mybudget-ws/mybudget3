@@ -22,7 +22,7 @@ const emit = defineEmits([
 </script>
 
 <template>
-  <div class='card-header border-bottom-0'>
+  <div class='card-header'>
     <template v-if='isMobile'>
       <div class='w-100 d-flex flex-column'>
         <div class='d-flex align-items-center justify-content-between'>
