@@ -37,6 +37,7 @@ const {
 } = useFilterOrder({ exclude: ['period'] });
 
 const CHART_TYPE = 'bar';
+
 const FILTER_QUERY_KEYS = [
   'kinds',
   'accounts',
@@ -343,7 +344,7 @@ const chartOptions = computed(() => ({
       </div>
 
       <div
-        v-if='!isLoading && !isError && summaryRows.length'
+        v-if='!isLoading && !isError'
         class='card mt-3'
       >
         <div class='card-header'>
@@ -363,6 +364,15 @@ const chartOptions = computed(() => ({
               </thead>
 
               <tbody class='table-tbody'>
+                <tr v-if='!summaryRows.length'>
+                  <td
+                    colspan='4'
+                    class='text-center text-secondary py-4'
+                  >
+                    Нет данных за выбранный период
+                  </td>
+                </tr>
+
                 <tr
                   v-for='row in summaryRows'
                   :key='row.title'
