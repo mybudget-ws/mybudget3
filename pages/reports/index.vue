@@ -371,23 +371,36 @@ const chartOptions = computed(() => ({
           @property-click='onPropertyClick'
           @clear-all='clearAllFilters'
         />
-      </div>
 
-      <div class='card mt-3'>
-        <div class='card-header'>
-          <h3 class='card-title'>Баланс</h3>
+        <div class='card-header p-0 position-relative'>
+          <ul class='nav nav-tabs card-header-tabs bg-light w-100 m-0 pe-5 px-3 pt-2 rounded-0'>
+            <li class='nav-item'>
+              <NuxtLink
+                :to='{ path: "/reports", query: { ...route.query, chart: "balance" } }'
+                class='nav-link text-dark'
+                :class='{ active: route.query.chart !== "transactions" }'
+              >
+                Баланс
+              </NuxtLink>
+            </li>
 
-          <NuxtLink
-            :to='{ path: "/reports/transactions", query: { ...route.query, period, chart: "transactions" } }'
-            class='card-title text-secondary ms-3'
-          >
-            Операции
-          </NuxtLink>
+            <li class='nav-item'>
+              <NuxtLink
+                :to='{ path: "/reports/transactions", query: { ...route.query, chart: "transactions" } }'
+                class='nav-link text-dark'
+                :class='{ active: route.query.chart === "transactions" }'
+              >
+                Операции
+              </NuxtLink>
+            </li>
+          </ul>
 
-          <CurrencySelect
-            mini
-            @change='onCurrencyChange'
-          />
+          <div class='position-absolute top-0 end-0 h-100 d-flex align-items-center pe-3'>
+            <CurrencySelect
+              mini
+              @change='onCurrencyChange'
+            />
+          </div>
         </div>
 
         <div class='card-body'>
@@ -498,7 +511,6 @@ const chartOptions = computed(() => ({
             </div>
           </div>
 
-          <!-- Десктопная таблица -->
           <div v-else class='advanced-table'>
             <div class='table-responsive'>
               <table class='table table-vcenter table-selectable'>
