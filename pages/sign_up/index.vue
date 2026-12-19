@@ -1,76 +1,75 @@
 <script setup>
-  import api from '~/lib/api';
-  import { useAuth } from '~/composables/use_auth';
+import api from '~/lib/api';
+import { useAuth } from '~/composables/use_auth';
 
-  definePageMeta({
-    middleware: ['authenticated']
-  });
+definePageMeta({
+  middleware: ['authenticated']
+});
 
-  const { signIn } = useAuth();
-  const { token: turnstileToken, render: renderTurnstile, reset: resetTurnstile } = useTurnstile({
-    action: 'register',
-  });
-  const turnstileEl = ref(null);
-  const email = ref('');
-  const password = ref('');
-  const error = ref(null);
-  const isSubmitting = ref(false);
-  const isApiError = ref(false);
+const { signIn } = useAuth();
 
-  const isError = computed(() => {
-    return isApiError.value || error.value !== null;
-  });
+// Токен Cloudflare Turnstile (одноразовый, живёт ~300 секунд).
+const turnstileToken = ref('');
+// Ссылка на компонент капчи — для сброса виджета после неудачной отправки.
+const captchaRef = ref(null);
 
-  const errorMessage = computed(() => {
-    if (isApiError.value) {
-      return 'Ошибка сервера. Попробуйте повторить операцию, или обратитесь в поддержку.';
-    }
-    if (error.value !== null) {
-      return error.value;
-    }
-    return undefined;
-  });
+const email = ref('');
+const password = ref('');
+const error = ref(null);
+const isSubmitting = ref(false);
+const isApiError = ref(false);
 
-  onMounted(() => {
-    renderTurnstile(turnstileEl.value);
-  });
+const isError = computed(() => {
+  return isApiError.value || error.value !== null;
+});
 
-  const onSubmit = async (event) => {
-    event.preventDefault();
+const errorMessage = computed(() => {
+  if (isApiError.value) {
+    return 'Ошибка сервера. Попробуйте повторить операцию, или обратитесь в поддержку.';
+  }
+  if (error.value !== null) {
+    return error.value;
+  }
+  return undefined;
+});
 
-    // Без валидного токена Turnstile не отправляем запрос —
-    // бэкенд в любом случае отклонит, но не стоит его звать зря.
-    if (!turnstileToken.value) {
-      error.value = 'Пройдите проверку (Cloudflare Turnstile) перед отправкой формы';
+const onSubmit = async (event) => {
+  event.preventDefault();
+
+  // Без валидного токена Turnstile не отправляем запрос —
+  // бэкенд в любом случае отклонит, но не стоит его звать зря.
+  if (!turnstileToken.value) {
+    error.value = 'Пройдите проверку (Cloudflare Turnstile) перед отправкой формы';
+    return;
+  }
+
+  isSubmitting.value = true;
+  isApiError.value = false;
+  error.value = null;
+
+  try {
+    const result = await api.registration(
+      email.value,
+      password.value,
+      turnstileToken.value
+    );
+    if (result && result.user && result.user.token) {
+      signIn(result.user.token);
+      navigateTo('/');
       return;
     }
-
-    isSubmitting.value = true;
-    isApiError.value = false;
-    error.value = null;
-
-    try {
-      const result = await api.registration(
-        email.value,
-        password.value,
-        turnstileToken.value
-      );
-      if (result && result.user && result.user.token) {
-        signIn(result.user.token);
-        navigateTo('/');
-        return;
-      }
-      // Сервер вернул error — сбрасываем виджет, чтобы токен не был просрочен.
-      error.value = result.error;
-      resetTurnstile();
-    } catch (err) {
-      console.error(err);
-      isApiError.value = true;
-      resetTurnstile();
-    } finally {
-      isSubmitting.value = false;
-    }
-  };
+    // Сервер вернул error — сбрасываем виджет: токен одноразовый,
+    // при повторной отправке siteverify вернёт timeout-or-duplicate.
+    error.value = result.error;
+    captchaRef.value?.reset();
+  } catch (err) {
+    console.error(err);
+    isApiError.value = true;
+    captchaRef.value?.reset();
+  } finally {
+    isSubmitting.value = false;
+  }
+};
 </script>
 
 <template>
@@ -103,9 +102,14 @@
                 :error-text='errorMessage'
               />
             </div>
-            <div class='mb-3' ref='turnstileEl'>
-              <!-- Cloudflare Turnstile отрисовывает виджет в этот div через useTurnstile -->
-            </div>
+            <!-- Cloudflare Turnstile: виджет рендерится компонентом,
+                 токен приходит через v-model -->
+            <Captcha
+              ref='captchaRef'
+              v-model='turnstileToken'
+              action='register'
+              class='mb-3'
+            />
             <div class='form-footer'>
               <Button
                 type='submit'
