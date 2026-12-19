@@ -7,6 +7,10 @@
   });
 
   const { signIn } = useAuth();
+  const { token: turnstileToken, render: renderTurnstile, reset: resetTurnstile } = useTurnstile({
+    action: 'register',
+  });
+  const turnstileEl = ref(null);
   const email = ref('');
   const password = ref('');
   const error = ref(null);
@@ -27,27 +31,46 @@
     return undefined;
   });
 
+  onMounted(() => {
+    renderTurnstile(turnstileEl.value);
+  });
+
   const onSubmit = async (event) => {
     event.preventDefault();
-    isSubmitting.value = true
+
+    // Без валидного токена Turnstile не отправляем запрос —
+    // бэкенд в любом случае отклонит, но не стоит его звать зря.
+    if (!turnstileToken.value) {
+      error.value = 'Пройдите проверку (Cloudflare Turnstile) перед отправкой формы';
+      return;
+    }
+
+    isSubmitting.value = true;
     isApiError.value = false;
     error.value = null;
 
     try {
-      const result = await api.registration(email.value, password.value);
+      const result = await api.registration(
+        email.value,
+        password.value,
+        turnstileToken.value
+      );
       if (result && result.user && result.user.token) {
         signIn(result.user.token);
         navigateTo('/');
-      } else {
-        error.value = result.error;
+        return;
       }
+      // Сервер вернул error — сбрасываем виджет, чтобы токен не был просрочен.
+      error.value = result.error;
+      resetTurnstile();
     } catch (err) {
       console.error(err);
       isApiError.value = true;
+      resetTurnstile();
     } finally {
-      isSubmitting.value = false
+      isSubmitting.value = false;
     }
-  }
+  };
 </script>
 
 <template>
@@ -79,6 +102,9 @@
                 :is-error='isError'
                 :error-text='errorMessage'
               />
+            </div>
+            <div class='mb-3' ref='turnstileEl'>
+              <!-- Cloudflare Turnstile отрисовывает виджет в этот div через useTurnstile -->
             </div>
             <div class='form-footer'>
               <Button
