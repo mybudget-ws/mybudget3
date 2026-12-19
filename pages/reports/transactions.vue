@@ -87,14 +87,56 @@ const findSeries = (pattern) => {
 const summaryRows = computed(() => {
   if (!series.value?.length) return [];
 
-  return [
-    { title: 'Доход', sign: 1, ...calcStats(findSeries(/доход/i)?.data) },
-    { title: 'Расход', sign: -1, ...calcStats(findSeries(/расход/i)?.data) },
-  ].filter((row) => {
-    return [row.min, row.max, row.avg].some((value) => {
-      return value !== null && value !== 0;
+  const income = calcStats(findSeries(/доход/i)?.data);
+  const expense = calcStats(findSeries(/расход/i)?.data);
+
+  const hasIncome = [income.min, income.max, income.avg]
+    .some((value) => value !== null && value !== 0);
+
+  const hasExpense = [expense.min, expense.max, expense.avg]
+    .some((value) => value !== null && value !== 0);
+
+  if (!hasIncome && !hasExpense) return [];
+
+  const incomeValues = {
+    min: income.min ?? 0,
+    max: income.max ?? 0,
+    avg: income.avg ?? 0,
+  };
+
+  const expenseValues = {
+    min: expense.min ?? 0,
+    max: expense.max ?? 0,
+    avg: expense.avg ?? 0,
+  };
+
+  const rows = [];
+
+  if (hasIncome) {
+    rows.push({
+      title: 'Доход',
+      sign: 1,
+      ...income,
     });
+  }
+
+  if (hasExpense) {
+    rows.push({
+      title: 'Расход',
+      sign: -1,
+      ...expense,
+    });
+  }
+
+  rows.push({
+    title: 'Прибыль',
+    sign: 1,
+    min: incomeValues.min - expenseValues.min,
+    max: incomeValues.max - expenseValues.max,
+    avg: incomeValues.avg - expenseValues.avg,
   });
+
+  return rows;
 });
 
 const onAccountsChange = (accounts) => {
