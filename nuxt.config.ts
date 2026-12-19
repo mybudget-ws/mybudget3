@@ -14,6 +14,8 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       apiBaseUrl: process.env.API_BASE_URL || 'https://api.mybudget.ws',
+      turnstileSiteKey:
+        process.env.TURNSTILE_SITE_KEY || '0x4AAAAAAG3yGNIfXT_JIqnL',
     }
   },
   app: {
@@ -36,8 +38,12 @@ export default defineNuxtConfig({
       ],
       script: [
         {
-          // src: "/tabler.min.js",
-          // defer: true
+          // Cloudflare Turnstile — явный режим (render=explicit).
+          // Виджет отрисовывает composable useTurnstile через turnstile.render(el, {...}).
+          // ВАЖНО: путь /turnstile/v0/api.js, не /turnstile/v0.js.
+          src: 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
+          async: true,
+          defer: true,
         }
       ]
     },
