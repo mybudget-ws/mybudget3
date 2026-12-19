@@ -108,7 +108,7 @@ const onSubmit = async (event) => {
               ref='captchaRef'
               v-model='turnstileToken'
               action='register'
-              class='mb-3'
+              class='mt-3'
             />
             <div class='form-footer'>
               <Button
