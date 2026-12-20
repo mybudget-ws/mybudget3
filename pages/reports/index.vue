@@ -1,3 +1,4 @@
+
 <script setup>
 import VueApexCharts from 'vue3-apexcharts';
 import CurrencySelect from '~/pages/reports/currency_select.vue';
@@ -353,9 +354,15 @@ const chartOptions = computed(() => ({
         <ReportsHeader
           :period='period'
           :periods='PERIODS'
+          chart='balance'
           @change-period='setPeriod'
           @show-filters='isShowMobileFilters = true'
-        />
+        >
+          <CurrencySelect
+            mini
+            @change='onCurrencyChange'
+          />
+        </ReportsHeader>
 
         <FilterBadges
           border-class='border-top'
@@ -371,37 +378,6 @@ const chartOptions = computed(() => ({
           @property-click='onPropertyClick'
           @clear-all='clearAllFilters'
         />
-
-        <div class='card-header p-0 position-relative'>
-          <ul class='nav nav-tabs card-header-tabs bg-light w-100 m-0 pe-5 px-3 pt-2 rounded-0'>
-            <li class='nav-item'>
-              <NuxtLink
-                :to='{ path: "/reports", query: { ...route.query, chart: "balance" } }'
-                class='nav-link text-dark'
-                :class='{ active: route.query.chart !== "transactions" }'
-              >
-                Баланс
-              </NuxtLink>
-            </li>
-
-            <li class='nav-item'>
-              <NuxtLink
-                :to='{ path: "/reports/transactions", query: { ...route.query, chart: "transactions" } }'
-                class='nav-link text-dark'
-                :class='{ active: route.query.chart === "transactions" }'
-              >
-                Операции
-              </NuxtLink>
-            </li>
-          </ul>
-
-          <div class='position-absolute top-0 end-0 h-100 d-flex align-items-center pe-3'>
-            <CurrencySelect
-              mini
-              @change='onCurrencyChange'
-            />
-          </div>
-        </div>
 
         <div class='card-body'>
           <div
