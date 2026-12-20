@@ -75,7 +75,9 @@
               <Label required>
                 Пароль
                 <span class='form-label-description'>
-                  <a href='/forgot-password'>Не помню пароль</a>
+                  <NuxtLink to='/forgot_password'>
+                    Не помню пароль
+                  </NuxtLink>
                 </span>
               </Label>
               <Input
