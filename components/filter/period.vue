@@ -8,13 +8,28 @@ import {
 const route = useRoute();
 const router = useRouter();
 
+const props = defineProps({
+  mobileDragHandle: {
+    type: Boolean,
+    default: false,
+  },
+});
+
+const emit = defineEmits([
+  'drag-start',
+  'drag-end',
+  'pointerdown',
+  'pointermove',
+  'pointerup',
+]);
+
+const isLoading = ref(true);
+
 const activeDatepicker = ref(null);
-
 const currentMonth = ref(new Date());
-
 const fromDate = ref(null);
-
 const toDate = ref(null);
+const selectedQuickFilter = ref(null);
 
 const monthNames = [
   'Январь',
@@ -39,8 +54,6 @@ const quickFilters = [
   { id: 'custom', name: 'Свой интервал' },
 ];
 
-const selectedQuickFilter = ref(null);
-
 const weekDays = [
   'Пн',
   'Вт',
@@ -51,13 +64,17 @@ const weekDays = [
   'Вс',
 ];
 
-const emit = defineEmits([
-  'drag-start',
-  'drag-end',
-  'pointerdown',
-  'pointermove',
-  'pointerup',
-]);
+const quickFilterPeriods = {
+  today: 'TODAY',
+  yesterday: 'YESTERDAY',
+  week: 'WEEK',
+  month: 'MONTH',
+  custom: 'CUSTOM',
+};
+
+const quickFilterIds = Object.fromEntries(
+  Object.entries(quickFilterPeriods).map(([id, period]) => [period, id])
+);
 
 const currentMonthName = computed(() => {
   return monthNames[currentMonth.value.getMonth()];
@@ -99,7 +116,7 @@ const calendarDays = computed(() => {
   return days;
 });
 
-const createDate = (day) => {
+const currentDate = (day) => {
   return new Date(
     currentYear.value,
     currentMonth.value.getMonth(),
@@ -130,25 +147,68 @@ const isSameDate = (date1, date2) => {
 };
 
 const isStartDate = (day) => {
-  return isSameDate(createDate(day), fromDate.value);
+  return isSameDate(currentDate(day), fromDate.value);
 };
 
 const isEndDate = (day) => {
-  return isSameDate(createDate(day), toDate.value);
+  return isSameDate(currentDate(day), toDate.value);
 };
 
 const isInRange = (day) => {
   if (!day || !fromDate.value || !toDate.value) return false;
 
-  const date = createDate(day);
+  const date = currentDate(day);
 
   return date > fromDate.value && date < toDate.value;
+};
+
+const formatDate = (date) => {
+  if (date == null) return '';
+
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+};
+
+const parseDate = (value) => {
+  if (!value) return null;
+
+  const [year, month, day] = value.split('-').map(Number);
+
+  if (!year || !month || !day) return null;
+
+  const date = new Date(year, month - 1, day);
+
+  return formatDate(date) === value ? date : null;
+};
+
+const emitPeriodChange = () => {
+  const period = quickFilterPeriods[selectedQuickFilter.value];
+  const nextQuery = { ...route.query };
+
+  if (period) {
+    nextQuery.period = period;
+  } else {
+    delete nextQuery.period;
+  }
+
+  if (period === 'CUSTOM' && fromDate.value && toDate.value) {
+    nextQuery.customPeriodFrom = formatDate(fromDate.value);
+    nextQuery.customPeriodTo = formatDate(toDate.value);
+  } else {
+    delete nextQuery.customPeriodFrom;
+    delete nextQuery.customPeriodTo;
+  }
+
+  router.replace({ query: nextQuery });
 };
 
 const selectDate = (day) => {
   if (!day) return;
 
-  const date = createDate(day);
+  const date = currentDate(day);
 
   if (activeDatepicker.value === null) {
     activeDatepicker.value = 'to';
@@ -167,6 +227,7 @@ const selectDate = (day) => {
     activeDatepicker.value = 'to';
 
     if (toDate.value) emitPeriodChange();
+
     return;
   }
 
@@ -203,6 +264,7 @@ const selectQuickFilter = (id) => {
   activeDatepicker.value = null;
   fromDate.value = null;
   toDate.value = null;
+
   emitPeriodChange();
 };
 
@@ -227,49 +289,9 @@ const reset = () => {
   fromDate.value = null;
   toDate.value = null;
   activeDatepicker.value = null;
+
   emitPeriodChange();
 };
-
-const props = defineProps({
-  mobileDragHandle: {
-    type: Boolean,
-    default: false,
-  },
-});
-
-const formatDate = (date) => {
-  if (date == null) return '';
-
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-
-  return `${year}-${month}-${day}`;
-};
-
-const parseDate = (value) => {
-  if (!value) return null;
-
-  const [year, month, day] = value.split('-').map(Number);
-
-  if (!year || !month || !day) return null;
-
-  const date = new Date(year, month - 1, day);
-
-  return formatDate(date) === value ? date : null;
-};
-
-const quickFilterPeriods = {
-  today: 'TODAY',
-  yesterday: 'YESTERDAY',
-  week: 'WEEK',
-  month: 'MONTH',
-  custom: 'CUSTOM',
-};
-
-const quickFilterIds = Object.fromEntries(
-  Object.entries(quickFilterPeriods).map(([id, period]) => [period, id])
-);
 
 watch(
   () => [
@@ -291,34 +313,23 @@ watch(
       );
     }
   },
-  { immediate: true }
+  { immediate: true, flush: 'post' }
 );
 
-const emitPeriodChange = () => {
-  const period = quickFilterPeriods[selectedQuickFilter.value];
-  const nextQuery = { ...route.query };
+onMounted(async () => {
+  await new Promise(resolve => setTimeout(resolve, 300));
 
-  if (period) {
-    nextQuery.period = period;
-  } else {
-    delete nextQuery.period;
-  }
-
-  if (period === 'CUSTOM' && fromDate.value && toDate.value) {
-    nextQuery.customPeriodFrom = formatDate(fromDate.value);
-    nextQuery.customPeriodTo = formatDate(toDate.value);
-  } else {
-    delete nextQuery.customPeriodFrom;
-    delete nextQuery.customPeriodTo;
-  }
-
-  router.replace({ query: nextQuery });
-};
+  isLoading.value = false;
+});
 </script>
 
 <template>
   <div class='card mb-3'>
-    <div class='card-body pt-3 pe-2 pb-1 ps-3'>
+    <div v-if='isLoading' class='period-placeholder'>
+      <PlaceholderLoadingFilters />
+    </div>
+
+    <div v-else class='card-body pt-3 pe-2 pb-1 ps-3'>
       <div class='subheader mb-3 d-flex align-items-center'>
         <span
           class='filter-drag-handle me-1'
@@ -521,5 +532,9 @@ const emitPeriodChange = () => {
 
 .filter-drag-handle-mobile:active {
   cursor: grabbing;
+}
+
+.period-placeholder {
+  min-height: 220px;
 }
 </style>
