@@ -365,7 +365,6 @@ const chartOptions = computed(() => ({
         </ReportsHeader>
 
         <FilterBadges
-          border-class='border-top'
           :kinds='selectedKinds'
           :accounts='selectedAccounts'
           :categories='selectedCategories'
