@@ -90,53 +90,20 @@ const summaryRows = computed(() => {
   const income = calcStats(findSeries(/доход/i)?.data);
   const expense = calcStats(findSeries(/расход/i)?.data);
 
-  const hasIncome = [income.min, income.max, income.avg]
-    .some((value) => value !== null && value !== 0);
+  const hasData = ({ min, max, avg }) => [min, max, avg].some(Boolean);
+  const diff = (key) => (income[key] ?? 0) - (expense[key] ?? 0);
 
-  const hasExpense = [expense.min, expense.max, expense.avg]
-    .some((value) => value !== null && value !== 0);
+  const rows = [
+    hasData(income) && { title: 'Доход', sign: 1, ...income },
+    hasData(expense) && { title: 'Расход', sign: -1, ...expense },
+  ].filter(Boolean);
 
-  if (!hasIncome && !hasExpense) return [];
+  if (!rows.length) return [];
 
-  const incomeValues = {
-    min: income.min ?? 0,
-    max: income.max ?? 0,
-    avg: income.avg ?? 0,
-  };
-
-  const expenseValues = {
-    min: expense.min ?? 0,
-    max: expense.max ?? 0,
-    avg: expense.avg ?? 0,
-  };
-
-  const rows = [];
-
-  if (hasIncome) {
-    rows.push({
-      title: 'Доход',
-      sign: 1,
-      ...income,
-    });
-  }
-
-  if (hasExpense) {
-    rows.push({
-      title: 'Расход',
-      sign: -1,
-      ...expense,
-    });
-  }
-
-  rows.push({
-    title: 'Прибыль',
-    sign: 1,
-    min: incomeValues.min - expenseValues.min,
-    max: incomeValues.max - expenseValues.max,
-    avg: incomeValues.avg - expenseValues.avg,
-  });
-
-  return rows;
+  return [
+    ...rows,
+    { title: 'Прибыль', sign: 1, min: diff('min'), max: diff('max'), avg: diff('avg') },
+  ];
 });
 
 const onAccountsChange = (accounts) => {
