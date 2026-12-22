@@ -538,13 +538,6 @@ watch(
             @clear-all='clearAllFilters'
           />
 
-          <div v-if='loadError' class='alert alert-danger m-3 d-flex justify-content-between align-items-center'>
-            <span>Не удалось загрузить операции</span>
-            <button class='btn btn-sm btn-outline-danger' type='button' @click='retry'>
-              Повторить
-            </button>
-          </div>
-
           <div v-if='isLoading' class='card-body text-center'>
             <PlaceholderLoading />
           </div>
@@ -646,6 +639,13 @@ watch(
                 </template>
               </button>
             </div>
+          </div>
+
+          <div v-if='loadError' class='m-3 d-flex justify-content-between align-items-center'>
+            <span class='text-danger'>Ошибка: Не удалось загрузить операции</span>
+            <button class='btn btn-sm btn-outline-danger' type='button' @click='retry'>
+              Повторить
+            </button>
           </div>
         </div>
       </div>
