@@ -326,7 +326,9 @@ onMounted(async () => {
 <template>
   <div class='card mb-3'>
     <div v-if='isLoading' class='period-placeholder'>
-      <PlaceholderLoadingFilters />
+      <PlaceholderLoadingFilters
+        :lines='8'
+      />
     </div>
 
     <div v-else class='card-body pt-3 pe-2 pb-1 ps-3'>
@@ -532,9 +534,5 @@ onMounted(async () => {
 
 .filter-drag-handle-mobile:active {
   cursor: grabbing;
-}
-
-.period-placeholder {
-  min-height: 220px;
 }
 </style>
