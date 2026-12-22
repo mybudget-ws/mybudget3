@@ -40,6 +40,7 @@ const isLoadingMore = ref(false);
 const isLoading = ref(false);
 const isQuiteLoading = ref(false);
 const isLoaded = ref(false);
+const loadError = ref(false);
 const isCopyItem = ref(false);
 const isShowModal = ref(false);
 const isShowModalTransfer = ref(false);
@@ -58,6 +59,9 @@ const selectedProperties = ref([]);
 
 const description = ref(route.query.description?.toString() || '');
 
+// номер последнего запроса: ответы на более ранние игнорируются
+let requestId = 0;
+
 const filters = computed(() => {
   return {
     accountIds: parseNumberArray(route.query.accounts),
@@ -73,7 +77,7 @@ const filters = computed(() => {
 });
 
 const isEmpty = computed(() => {
-  if (isLoading.value) return false;
+  if (isLoading.value || loadError.value) return false;
   return transactions.value.length === 0;
 });
 
@@ -101,37 +105,34 @@ const periodName = computed(() => {
       return 'Свой интервал';
     }
 
-    const formatDate = (date) => date.getDate();
+    // "5 марта" -> "марта" (месяц в родительном падеже)
     const formatMonth = (date) => new Intl.DateTimeFormat('ru-RU', {
       day: 'numeric',
       month: 'long',
     }).format(date).replace(/^\d+\s/, '');
-    const formatYear = (date) => date.getFullYear();
+
     const currentYear = new Date().getFullYear();
 
-    const dayFrom = formatDate(dateFrom);
-    const dayTo = formatDate(dateTo);
+    const dayFrom = dateFrom.getDate();
+    const dayTo = dateTo.getDate();
     const monthFrom = formatMonth(dateFrom);
     const monthTo = formatMonth(dateTo);
-    const yearFrom = formatYear(dateFrom);
-    const yearTo = formatYear(dateTo);
-
-    if (yearFrom === yearTo && dateFrom.getMonth() === dateTo.getMonth()) {
-      return `${dayFrom} - ${dayTo} ${monthTo}`;
-    }
-
-    const fromLabel = `${dayFrom} ${monthFrom}`;
-    const toLabel = `${dayTo} ${monthTo}`;
+    const yearFrom = dateFrom.getFullYear();
+    const yearTo = dateTo.getFullYear();
 
     if (yearFrom === yearTo) {
-      return `${fromLabel} - ${toLabel}`;
+      const yearSuffix = yearTo === currentYear ? '' : ` ${yearTo}`;
+
+      if (dateFrom.getMonth() === dateTo.getMonth()) {
+        return `${dayFrom} - ${dayTo} ${monthTo}${yearSuffix}`;
+      }
+
+      return `${dayFrom} ${monthFrom} - ${dayTo} ${monthTo}${yearSuffix}`;
     }
 
-    if (yearTo === currentYear) {
-      return `${fromLabel} ${yearFrom} - ${toLabel}`;
-    }
+    const toYearSuffix = yearTo === currentYear ? '' : ` ${yearTo}`;
 
-    return `${fromLabel} ${yearFrom} - ${toLabel} ${yearTo}`;
+    return `${dayFrom} ${monthFrom} ${yearFrom} - ${dayTo} ${monthTo}${toYearSuffix}`;
   }
 
   return names[period] || null;
@@ -142,12 +143,6 @@ const clearAllFilters = () => {
 
   router.replace({ query: {} });
 };
-
-const params = computed(() => ({
-  page: page.value,
-  perPage: PER_PAGE,
-  filters: filters.value,
-}));
 
 const onCategoriesChange = (categories) => {
   selectedCategories.value = categories;
@@ -169,51 +164,98 @@ const onKindsChange = (kinds) => {
   selectedKinds.value = kinds;
 };
 
+const fetchPage = async (pageNumber) => {
+  const items = await api.transactions(token.value, {
+    page: pageNumber,
+    perPage: PER_PAGE,
+    filters: filters.value,
+  });
+
+  if (!items) throw new Error('Не удалось загрузить операции');
+
+  return items;
+};
+
+// append = true - догружаем следующую страницу,
+// иначе перезагружаем все уже открытые страницы
 const load = async (isQuite = false, append = false) => {
+  const id = ++requestId;
+
   if (isQuite) {
     isQuiteLoading.value = true;
   } else {
     isLoading.value = true;
   }
+  loadError.value = false;
+
+  const pages = append
+    ? [page.value + 1]
+    : Array.from({ length: page.value }, (_, i) => i + 1);
 
   try {
-    const items = await api.transactions(token.value, params.value);
+    const results = await Promise.all(pages.map(fetchPage));
 
-    if (items) {
-      if (append) {
-        transactions.value = [...transactions.value, ...items];
-      } else {
-        transactions.value = items;
-      }
-      hasMore.value = items.length === PER_PAGE;
-      isLoaded.value = true;
-    }
+    if (id !== requestId) return;
+
+    const items = results.flat();
+    const merged = append ? [...transactions.value, ...items] : items;
+
+    // если между запросами появились новые операции, страницы могут пересечься
+    transactions.value = [...new Map(merged.map(item => [item.id, item])).values()];
+    hasMore.value = results.at(-1).length === PER_PAGE;
+    page.value = pages.at(-1);
+    isLoaded.value = true;
   } catch (err) {
     console.error(err);
+
+    if (id !== requestId) return;
+
+    // не показываем операции от прежних фильтров
+    if (!isQuite) transactions.value = [];
+    loadError.value = true;
   } finally {
-    if (isQuite) transactionEventTicks.value++;
-    isLoading.value = false;
-    isQuiteLoading.value = false;
+    if (id === requestId) {
+      isLoading.value = false;
+      isQuiteLoading.value = false;
+    }
   }
+};
+
+// перезагрузка после изменения данных: обновляем и фильтр счетов
+const reload = async () => {
+  transactionEventTicks.value++;
+  await load(true);
 };
 
 const loadMore = async () => {
-  if (isLoadingMore.value) return;
+  if (isLoadingMore.value || isLoading.value || isQuiteLoading.value) return;
 
   isLoadingMore.value = true;
-  page.value += 1;
 
-  await load(true, true);
-
-  isLoadingMore.value = false;
+  try {
+    await load(true, true);
+  } finally {
+    isLoadingMore.value = false;
+  }
 };
 
+const retry = () => load(transactions.value.length > 0);
+
 const destroy = async ({ id }) => {
-  if (confirm('Вы уверены, что хотите удалить операцию?')) {
-    isQuiteLoading.value = true;
+  if (!confirm('Вы уверены, что хотите удалить операцию?')) return;
+
+  isQuiteLoading.value = true;
+
+  try {
     await api.destroyTransaction(token.value, id);
-    await load(true);
+  } catch (err) {
+    console.error(err);
+    isQuiteLoading.value = false;
+    alert('Не удалось удалить операцию');
+    return;
   }
+
+  await reload();
 };
 
 const openCreate = (kind) => {
@@ -223,90 +265,69 @@ const openCreate = (kind) => {
   isShowModal.value = true;
 };
 
-const openCreateMobile = (kind) => {
-  const backUrl = router.resolve({
-    path: route.path,
-    query: route.query,
-  }).href;
+const currentUrl = () => router.resolve({
+  path: route.path,
+  query: route.query,
+}).href;
 
+const openCreateMobile = (kind) => {
   router.push({
     path: '/transactions/new_transaction_mobile',
     query: {
       ...route.query,
       kind,
-      back_url: backUrl,
+      back_url: currentUrl(),
     },
   });
 };
 
 const openCreateTransferMobile = () => {
-  const backUrl = router.resolve({
-    path: route.path,
-    query: route.query,
-  }).href;
-
   router.push({
     path: '/transactions/new_transfer_mobile',
     query: {
       ...route.query,
-      back_url: backUrl,
+      back_url: currentUrl(),
     },
   });
 };
 
+const openItemMobile = (item, idParams) => {
+  router.push({
+    path: '/transactions/new_transaction_mobile',
+    query: {
+      ...idParams,
+      kind: item.amount > 0 ? KIND_INCOME : KIND_EXPENSE,
+      categories: item.categories?.map(category => category.id).join(',') || undefined,
+      project_id: item.project?.id || undefined,
+      property_id: item.property?.id || undefined,
+      back_url: currentUrl(),
+    },
+  });
+};
+
+const openModal = (item, isCopy) => {
+  currentItem.value = isCopy ? { ...item, id: undefined } : { ...item };
+  currentKind.value = item.amount > 0 ? KIND_INCOME : KIND_EXPENSE;
+  isCopyItem.value = isCopy;
+  isShowModal.value = true;
+};
+
 const openEdit = (item) => {
   if (isMobile.value) {
-    const backUrl = router.resolve({
-      path: route.path,
-      query: route.query,
-    }).href;
-
-    router.push({
-      path: '/transactions/new_transaction_mobile',
-      query: {
-        id: item.id,
-        kind: item.amount > 0 ? KIND_INCOME : KIND_EXPENSE,
-        categories: item.categories?.map(category => category.id).join(',') || undefined,
-        project_id: item.project?.id || undefined,
-        property_id: item.property?.id || undefined,
-        back_url: backUrl,
-      },
-    });
-
+    openItemMobile(item, { id: item.id });
     return;
   }
 
-  currentItem.value = { ...item };
-  currentKind.value = item.amount > 0 ? KIND_INCOME : KIND_EXPENSE;
-  isCopyItem.value = false;
-  isShowModal.value = true;
+  openModal(item, false);
 };
 
 const openCopy = (item) => {
   if (isMobile.value) {
-    const backUrl = router.resolve({
-      path: route.path,
-      query: route.query,
-    }).href;
-    router.push({
-      path: '/transactions/new_transaction_mobile',
-      query: {
-        copy_id: item.id,
-        kind: item.amount > 0 ? KIND_INCOME : KIND_EXPENSE,
-        categories: item.categories?.map(category => category.id).join(',') || undefined,
-        project_id: item.project?.id || undefined,
-        property_id: item.property?.id || undefined,
-        back_url: backUrl,
-      },
-    });
-
+    openItemMobile(item, { copy_id: item.id });
     return;
   }
 
-  currentItem.value = { ...item, id: undefined };
-  currentKind.value = item.amount > 0 ? KIND_INCOME : KIND_EXPENSE;
-  isCopyItem.value = true;
-  isShowModal.value = true;
+  openModal(item, true);
 };
 
 const openCreateTransfer = () => {
@@ -323,7 +344,7 @@ const onSaved = async () => {
   isShowModalTransfer.value = false;
   isShowModalAccount.value = false;
   isCopyItem.value = false;
-  await load(true);
+  await reload();
 };
 
 const onAccountNew = () => {
@@ -365,17 +386,15 @@ const clearDescriptionSearch = () => {
 
 // Тут watchEffect не использую, т.к. похоже
 // watch на route.query срабатывает.
-//
-// watchEffect(() => {
-//   if (token.value) load();
-// });
+// token тоже отслеживаем: он может появиться позже.
 watch(
-  () => route.query,
+  [() => route.query, token],
   () => {
     if (!token.value) return;
 
     page.value = 1;
-    load(false, false);
+    hasMore.value = true;
+    load();
   },
   { immediate: true }
 );
@@ -519,6 +538,13 @@ watch(
             @clear-all='clearAllFilters'
           />
 
+          <div v-if='loadError' class='alert alert-danger m-3 d-flex justify-content-between align-items-center'>
+            <span>Не удалось загрузить операции</span>
+            <button class='btn btn-sm btn-outline-danger' type='button' @click='retry'>
+              Повторить
+            </button>
+          </div>
+
           <div v-if='isLoading' class='card-body text-center'>
             <PlaceholderLoading />
           </div>
@@ -545,9 +571,9 @@ watch(
             </div>
 
             <button
-              v-else
+              v-else-if='transactions.length'
               class='btn btn-outline-secondary w-100 border-0'
-              :disabled='!hasMore || isLoadingMore'
+              :disabled='!hasMore || isLoadingMore || isQuiteLoading'
               @click='loadMore'
             >
               <template v-if='isLoadingMore'>
@@ -601,10 +627,10 @@ watch(
                 Похоже таких операций ещё нет
               </div>
             </div>
-            <div v-else class='card-footer bg-transparent border-top'>
+            <div v-else-if='transactions.length' class='card-footer bg-transparent border-top'>
               <button
                 class='btn btn-action btn-sm text-secondary w-100 border-0 p-2'
-                :disabled='!hasMore || isLoadingMore'
+                :disabled='!hasMore || isLoadingMore || isQuiteLoading'
                 @click='loadMore'
               >
                 <template v-if='isLoadingMore'>
