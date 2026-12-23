@@ -1,3 +1,4 @@
+
 <script setup>
 import VueApexCharts from 'vue3-apexcharts';
 import CurrencySelect from '~/pages/reports/currency_select.vue';
@@ -353,12 +354,17 @@ const chartOptions = computed(() => ({
         <ReportsHeader
           :period='period'
           :periods='PERIODS'
+          chart='balance'
           @change-period='setPeriod'
           @show-filters='isShowMobileFilters = true'
-        />
+        >
+          <CurrencySelect
+            mini
+            @change='onCurrencyChange'
+          />
+        </ReportsHeader>
 
         <FilterBadges
-          border-class='border-top'
           :kinds='selectedKinds'
           :accounts='selectedAccounts'
           :categories='selectedCategories'
@@ -371,24 +377,6 @@ const chartOptions = computed(() => ({
           @property-click='onPropertyClick'
           @clear-all='clearAllFilters'
         />
-      </div>
-
-      <div class='card mt-3'>
-        <div class='card-header'>
-          <h3 class='card-title'>Баланс</h3>
-
-          <NuxtLink
-            :to='{ path: "/reports/transactions", query: { ...route.query, period, chart: "transactions" } }'
-            class='card-title text-secondary ms-3'
-          >
-            Операции
-          </NuxtLink>
-
-          <CurrencySelect
-            mini
-            @change='onCurrencyChange'
-          />
-        </div>
 
         <div class='card-body'>
           <div
@@ -498,7 +486,6 @@ const chartOptions = computed(() => ({
             </div>
           </div>
 
-          <!-- Десктопная таблица -->
           <div v-else class='advanced-table'>
             <div class='table-responsive'>
               <table class='table table-vcenter table-selectable'>

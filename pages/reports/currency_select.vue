@@ -1,7 +1,7 @@
-
 <script setup>
 import api from '~/lib/api';
 import { useAuth } from '~/composables/use_auth';
+import { useCurrencies } from '~/composables/use_currencies';
 import {
   currenciesDisplayItems,
   currenciesDisplayItemsMini
@@ -26,9 +26,13 @@ const emit = defineEmits(['update:modelValue', 'change']);
 
 const { token } = useAuth();
 
-const currencies = ref([]);
+const {
+  currencies,
+  loadCurrencies
+} = useCurrencies();
+
 const selectedCurrency = ref(props.modelValue);
-const isLoading = ref(true);
+const isLoading = ref(!currencies.value.length);
 const isSaving = ref(false);
 
 const currenciesOptions = computed(() => {
@@ -41,12 +45,10 @@ const currenciesOptions = computed(() => {
 
 const load = async () => {
   try {
-    const [profile, currencyList] = await Promise.all([
+    const [profile] = await Promise.all([
       api.fetchProfile(token.value),
-      api.currencies()
+      loadCurrencies()
     ]);
-
-    currencies.value = currencyList;
 
     selectedCurrency.value =
       props.modelValue ?? profile.defaultCurrency?.name;
@@ -125,8 +127,23 @@ onMounted(() => {
 </script>
 
 <template>
+  <div
+    v-if='isLoading'
+    class='placeholder-glow'
+    :class='{ "ms-auto": mini }'
+  >
+    <span
+      class='placeholder rounded'
+      :class='mini ? "placeholder-sm" : ""'
+      :style='{
+        width: mini ? "110px" : "100%",
+        height: mini ? "32px" : "39px"
+      }'
+    />
+  </div>
+
   <select
-    v-if='!isLoading'
+    v-else
     class='form-select'
     :class='{ "form-select-sm w-auto ms-auto": mini }'
     :value='selectedCurrency ?? ""'
