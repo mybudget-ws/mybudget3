@@ -86,14 +86,23 @@ const findSeries = (pattern) => {
 const summaryRows = computed(() => {
   if (!series.value?.length) return [];
 
+  const income = calcStats(findSeries(/доход/i)?.data);
+  const expense = calcStats(findSeries(/расход/i)?.data);
+
+  const hasData = ({ min, max, avg }) => [min, max, avg].some(Boolean);
+  const diff = (key) => (income[key] ?? 0) - (expense[key] ?? 0);
+
+  const rows = [
+    hasData(income) && { title: 'Доход', sign: 1, ...income },
+    hasData(expense) && { title: 'Расход', sign: -1, ...expense },
+  ].filter(Boolean);
+
+  if (!rows.length) return [];
+
   return [
-    { title: 'Доход', sign: 1, ...calcStats(findSeries(/доход/i)?.data) },
-    { title: 'Расход', sign: -1, ...calcStats(findSeries(/расход/i)?.data) },
-  ].filter((row) => {
-    return [row.min, row.max, row.avg].some((value) => {
-      return value !== null && value !== 0;
-    });
-  });
+    ...rows,
+    { title: 'Прибыль', sign: 1, min: diff('min'), max: diff('max'), avg: diff('avg') },
+  ];
 });
 
 const onAccountsChange = (accounts) => {
