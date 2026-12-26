@@ -3,6 +3,7 @@ import api from '~/lib/api';
 import { evaluate } from 'mathjs';
 import { nextTick } from 'vue';
 import { useDevice } from '~/composables/use_device';
+import { parseStringToFloat } from '~/lib/helper_parsers';
 
 const { token } = useAuth();
 const { isMobile } = useDevice();
@@ -89,8 +90,8 @@ watch(amount, (newExpression) => {
   try {
     const result = evaluate(
       newExpression
-      .replace(/\s+/g, '')   
-      .replace(/,/g, '.')    
+        .replace(/\s+/g, '')
+        .replace(/,/g, '.')
     );
     evaluatedAmount.value = Number.isFinite(result) ? result : undefined;
     calculationError.value = '';
@@ -105,7 +106,7 @@ watch(
   () => props.item,
   (val) => {
     amount.value = val?.amount?.toString() ?? '';
-    const parsedAmount = parseFloat(amount.value);
+    const parsedAmount = parseStringToFloat(amount.value);
     if (!isNaN(parsedAmount) && parsedAmount < 0) {
       amount.value = Math.abs(parsedAmount).toString();
     }
