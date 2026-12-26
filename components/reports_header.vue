@@ -98,7 +98,7 @@ const tabLink = (tab) => ({
   </div>
 
   <div class='card-header p-0 position-relative'>
-    <ul class='nav nav-tabs card-header-tabs bg-light w-100 m-0 pe-5 px-3 pt-2 rounded-0'>
+    <ul class='nav nav-tabs card-header-tabs w-100 m-0 pe-5 px-3 pt-2 rounded-0'>
       <li
         v-for='tab in tabs'
         :key='tab.chart'
@@ -106,7 +106,7 @@ const tabLink = (tab) => ({
       >
         <NuxtLink
           :to='tabLink(tab)'
-          class='nav-link text-dark'
+          class='nav-link text-body'
           :class='{ active: chart === tab.chart }'
         >
           {{ tab.label }}
