@@ -86,8 +86,8 @@ const onSubmit = async () => {
   amountFromError.value = '';
   amountToError.value = '';
 
-  const amountSrc = parseFloat(amountFrom.value?.replace(/,/g, '.'));
-  const amountDst = parseFloat(amountTo.value?.replace(/,/g, '.'));
+  const amountSrc = parseFloat(amountFrom.value?.replace(/[\s\u00A0\u202F]/g, '').replace(/,/g, '.'));
+  const amountDst = parseFloat(amountTo.value?.replace(/[\s\u00A0\u202F]/g, '').replace(/,/g, '.'));
 
   if (amountSrc <= 0 || amountDst <= 0) {
     if (amountSrc <= 0) amountFromError.value = 'Значение должно быть больше 0';
