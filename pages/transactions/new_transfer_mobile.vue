@@ -1,4 +1,5 @@
 <script setup>
+import { parseStringToFloat } from '~/lib/helper_parsers';
 import api from '~/lib/api';
 
 const route = useRoute();
@@ -86,13 +87,8 @@ const onSubmit = async () => {
   amountFromError.value = '';
   amountToError.value = '';
 
-const amountSrc = parseFloat(
-  amountFrom.value?.replace(/[\s\u00A0\u202F]/g, '').replace(/,/g, '.')
-);
-
-const amountDst = parseFloat(
-  amountTo.value?.replace(/[\s\u00A0\u202F]/g, '').replace(/,/g, '.')
-);
+const amountSrc = parseStringToFloat(amountFrom.value);
+const amountDst = parseStringToFloat(amountTo.value);
 
   if (!Number.isFinite(amountSrc) || amountSrc <= 0) {
   amountFromError.value = 'Значение должно быть больше 0';
