@@ -735,7 +735,7 @@ const chartOptions = computed(() => ({
               <div class='col-auto'>
                 <div class='d-flex gap-2'>
                   <button
-                    class='btn btn-outline-green'
+                    class='btn btn-outline btn-success'
                     type='button'
                     @click='openCreateTransaction(KIND_INCOME)'
                   >

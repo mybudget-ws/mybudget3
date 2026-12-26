@@ -211,7 +211,7 @@ watch(token, (val) => {
     <div class='col-md-auto col-sm-12'>
       <div class='ms-auto d-flex flex-wrap btn-list'>
         <button
-          class='btn btn-outline-green'
+          class='btn btn-outline btn-success'
           type='button'
           @click='openCreate(KIND_INCOME)'
         >
@@ -219,7 +219,7 @@ watch(token, (val) => {
         </button>
 
         <button
-          class='btn btn-outline-secondary'
+          class='btn btn-outline btn-secondary'
           type='button'
           @click='openCreateTransfer()'
         >

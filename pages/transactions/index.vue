@@ -484,14 +484,14 @@ watch(
                   >
                     <div class='d-flex gap-2'>
                       <button
-                        class='btn btn-outline-green'
+                        class='btn btn-outline btn-success'
                         type='button'
                         @click='isMobile ? openCreateMobile(KIND_INCOME) : openCreate(KIND_INCOME)'
                       >
                         <IconArrowUp stroke-width='2' />
                       </button>
                       <button
-                        class='btn btn-outline-secondary'
+                        class='btn btn-outline btn-secondary'
                         type='button'
                         @click='openCreateTransfer()'
                       >

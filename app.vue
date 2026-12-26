@@ -212,12 +212,22 @@ watch(() => route.fullPath, closeMenu)
 
 <!-- tabler.io fixes -->
 <style>
-/*
-.table-responsive {
-  border-bottom-right-radius: var(--tblr-border-radius-lg);
-  border-bottom-left-radius: var(--tblr-border-radius-lg);
+.btn {
+  --tblr-btn-box-shadow: none;
+  --tblr-btn-active-shadow: none;
+  --tblr-btn-gradient: none;
+  --tblr-btn-border-color: transparent;
+  --tblr-btn-hover-border-color: transparent;
+  --tblr-btn-active-border-color: transparent;
+  box-shadow: none;
+  background-image: none;
 }
-*/
+
+.btn:hover,
+.btn:active,
+.btn.active {
+  box-shadow: none;
+}
 
 tbody > tr:last-child {
   border-bottom-color: rgb(0, 0, 0, 0);
