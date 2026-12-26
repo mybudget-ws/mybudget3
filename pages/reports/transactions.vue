@@ -64,7 +64,6 @@ const calcStats = (data = []) => {
   const values = data
     .map(Number)
     .filter((v) => !Number.isNaN(v))
-    .map(Math.abs);
 
   if (!values.length) {
     return { min: null, max: null, avg: null };
