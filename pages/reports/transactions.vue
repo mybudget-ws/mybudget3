@@ -64,7 +64,6 @@ const calcStats = (data = []) => {
   const values = data
     .map(Number)
     .filter((v) => !Number.isNaN(v))
-    .map(Math.abs);
 
   if (!values.length) {
     return { min: null, max: null, avg: null };
@@ -86,11 +85,13 @@ const findSeries = (pattern) => {
 const summaryRows = computed(() => {
   if (!series.value?.length) return [];
 
-  const income = calcStats(findSeries(/доход/i)?.data);
-  const expense = calcStats(findSeries(/расход/i)?.data);
+  const incomeSeries = findSeries(/доход/i);
+  const expenseSeries = findSeries(/расход/i);
 
-  const hasData = ({ min, max, avg }) => [min, max, avg].some(Boolean);
-  const diff = (key) => (income[key] ?? 0) - (expense[key] ?? 0);
+  const income = calcStats(incomeSeries?.data);
+  const expense = calcStats(expenseSeries?.data);
+
+  const hasData = ({ min, max, avg }) => [min, max, avg].some((v) => v !== null);
 
   const rows = [
     hasData(income) && { title: 'Доход', sign: 1, ...income },
@@ -99,9 +100,19 @@ const summaryRows = computed(() => {
 
   if (!rows.length) return [];
 
+  const profitData = (incomeSeries?.data || []).map((value, index) => {
+    return Number(value || 0) - Number(expenseSeries?.data?.[index] || 0);
+  });
+
+  const profit = calcStats(profitData);
+
   return [
     ...rows,
-    { title: 'Прибыль', sign: 1, min: diff('min'), max: diff('max'), avg: diff('avg') },
+    {
+      title: 'Прибыль',
+      sign: 1,
+      ...profit,
+    },
   ];
 });
 
