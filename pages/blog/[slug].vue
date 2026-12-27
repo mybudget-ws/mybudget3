@@ -16,6 +16,19 @@ if (!post) {
 useSeoMeta({
   title: post.title,
   description: post.description,
+  robots: 'index, follow',
+  ogTitle: post.title,
+  ogDescription: post.description,
+  ogType: 'article',
+});
+
+useHead({
+  link: [
+    {
+      rel: 'canonical',
+      href: `https://mybudget.ws/blog/${post.slug}/`,
+    },
+  ],
 });
 </script>
 
