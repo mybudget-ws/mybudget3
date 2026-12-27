@@ -5,14 +5,31 @@ const route = useRoute();
 
 const password = ref('');
 const confirmation = ref('');
+// Ошибка валидации на клиенте (например, пароли не совпадают).
+const validationError = ref(null);
+// Ошибка короткого пароля — показывается под полем нового пароля.
+const passwordError = ref(null);
 const isSubmitting = ref(false);
 const isApiError = ref(false);
 const isSuccess = ref(false);
 const serverError = ref(null);
 
-const errorMessage = computed(() => {
+// Минимальная длина пароля, как на сервере.
+const MIN_PASSWORD_LENGTH = 6;
+
+const passwordErrorMessage = computed(() => {
+  if (passwordError.value) {
+    return passwordError.value;
+  }
+  return undefined;
+});
+
+const confirmationError = computed(() => {
   if (isApiError.value) {
     return 'Ошибка сервера. Попробуйте повторить операцию, или обратитесь в поддержку.';
+  }
+  if (validationError.value) {
+    return validationError.value;
   }
   if (serverError.value) {
     return serverError.value;
@@ -26,7 +43,23 @@ const onSubmit = async (event) => {
   isSubmitting.value = true;
   isApiError.value = false;
   isSuccess.value = false;
+  validationError.value = null;
   serverError.value = null;
+  passwordError.value = null;
+
+  // Клиентская валидация: минимальная длина пароля (как на сервере).
+  if (password.value.length < MIN_PASSWORD_LENGTH) {
+    passwordError.value = `Пароль должен быть не короче ${MIN_PASSWORD_LENGTH} символов`;
+    isSubmitting.value = false;
+    return;
+  }
+
+  // Клиентская валидация: пароли должны совпадать.
+  if (password.value !== confirmation.value) {
+    validationError.value = 'Пароли не совпадают';
+    isSubmitting.value = false;
+    return;
+  }
 
   try {
     const result = await api.resetPassword(
@@ -76,9 +109,11 @@ const onSubmit = async (event) => {
                 <Input
                   v-model='password'
                   type='password'
-                  placeholder='Новый пароль'
+                  placeholder='Мой пароль (минимум 6 символов)'
                   required
                   :disabled='isSubmitting'
+                  :is-error='!!passwordErrorMessage'
+                  :error-text='passwordErrorMessage'
                 />
               </div>
               <div class='mb-3'>
@@ -86,11 +121,11 @@ const onSubmit = async (event) => {
                 <Input
                   v-model='confirmation'
                   type='password'
-                  placeholder='Повторите пароль'
+                  placeholder='Мой пароль (минимум 6 символов)'
                   required
                   :disabled='isSubmitting'
-                  :is-error='!!serverError || isApiError'
-                  :error-text='errorMessage'
+                  :is-error='!!confirmationError'
+                  :error-text='confirmationError'
                 />
               </div>
               <div class='form-footer'>
