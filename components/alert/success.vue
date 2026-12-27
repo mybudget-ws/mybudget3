@@ -2,8 +2,14 @@
 import { IconCheck } from '@tabler/icons-vue';
 
 defineProps({
-  title: String,
-  description: String,
+  title: {
+    type: String,
+    default: null,
+  },
+  description: {
+    type: String,
+    default: null,
+  },
 });
 </script>
 
@@ -13,12 +19,14 @@ defineProps({
       <IconCheck stroke-width='1.4' />
     </div>
 
-    <h4 v-if='title' class='alert-heading'>
-      {{ title }}
-    </h4>
+    <div>
+      <h4 v-if='title' class='alert-heading'>
+        {{ title }}
+      </h4>
 
-    <div v-if='description' class='alert-description'>
-      {{ description }}
+      <div v-if='description' class='alert-description'>
+        {{ description }}
+      </div>
     </div>
   </div>
 </template>
