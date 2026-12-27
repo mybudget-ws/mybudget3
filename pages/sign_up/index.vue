@@ -1,6 +1,7 @@
 <script setup>
 import api from '~/lib/api';
 import { useAuth } from '~/composables/use_auth';
+import { MIN_PASSWORD_LENGTH } from '~/lib/consts';
 
 definePageMeta({
   middleware: ['authenticated']
@@ -16,6 +17,8 @@ const captchaRef = ref(null);
 const email = ref('');
 const password = ref('');
 const error = ref(null);
+// Ошибка короткого пароля — показывается под полем пароля.
+const passwordError = ref(null);
 const isSubmitting = ref(false);
 const isApiError = ref(false);
 
@@ -33,6 +36,13 @@ const errorMessage = computed(() => {
   return undefined;
 });
 
+const passwordErrorMessage = computed(() => {
+  if (passwordError.value) {
+    return passwordError.value;
+  }
+  return undefined;
+});
+
 const onSubmit = async (event) => {
   event.preventDefault();
 
@@ -40,6 +50,13 @@ const onSubmit = async (event) => {
   // бэкенд в любом случае отклонит, но не стоит его звать зря.
   if (!turnstileToken.value) {
     error.value = 'Пройдите проверку (Cloudflare Turnstile) перед отправкой формы';
+    return;
+  }
+
+  // Клиентская валидация: минимальная длина пароля (как на сервере).
+  passwordError.value = null;
+  if (password.value.length < MIN_PASSWORD_LENGTH) {
+    passwordError.value = `Пароль должен быть не короче ${MIN_PASSWORD_LENGTH} символов`;
     return;
   }
 
@@ -98,8 +115,8 @@ const onSubmit = async (event) => {
                 placeholder='мой пароль'
                 required
                 :disabled='isSubmitting'
-                :is-error='isError'
-                :error-text='errorMessage'
+                :is-error='isError || !!passwordErrorMessage'
+                :error-text='passwordErrorMessage || errorMessage'
               />
             </div>
             <!-- Cloudflare Turnstile: виджет рендерится компонентом,

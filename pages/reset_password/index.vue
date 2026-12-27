@@ -1,5 +1,6 @@
 <script setup>
 import api from '~/lib/api';
+import { MIN_PASSWORD_LENGTH } from '~/lib/consts';
 
 const route = useRoute();
 
@@ -13,9 +14,6 @@ const isSubmitting = ref(false);
 const isApiError = ref(false);
 const isSuccess = ref(false);
 const serverError = ref(null);
-
-// Минимальная длина пароля, как на сервере.
-const MIN_PASSWORD_LENGTH = 6;
 
 const passwordErrorMessage = computed(() => {
   if (passwordError.value) {
