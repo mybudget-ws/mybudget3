@@ -11,7 +11,6 @@
 
 const STORAGE_KEY = 'filters-order';
 
-// Старые ключи, оставлены для миграции сохранённого порядка.
 const LEGACY_STORAGE_KEYS = [
   'transactions-filters-order',
   'reports-filters-order',
@@ -47,7 +46,6 @@ export const useFilterOrder = ({ exclude = [] } = {}) => {
   const order = useState('filters-order', () => [...DEFAULT_FILTER_ORDER]);
   const draggedFilter = ref(null);
 
-  // То, что рисует конкретная страница.
   const filterOrder = computed(
     () => order.value.filter(key => !exclude.includes(key))
   );
@@ -59,7 +57,11 @@ export const useFilterOrder = ({ exclude = [] } = {}) => {
       .map(readOrder)
       .find(Boolean);
 
-    order.value = saved ? normalizeOrder(saved) : [...DEFAULT_FILTER_ORDER];
+    order.value = saved
+      ? normalizeOrder(saved)
+      : [...DEFAULT_FILTER_ORDER];
+
+    saveFilterOrder();
   };
 
   const saveFilterOrder = () => {
@@ -68,6 +70,7 @@ export const useFilterOrder = ({ exclude = [] } = {}) => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(order.value));
   };
 
+  // HTML5 Drag and Drop (десктоп).
   const onFilterDragStart = (filter, event) => {
     draggedFilter.value = filter;
 
@@ -90,6 +93,18 @@ export const useFilterOrder = ({ exclude = [] } = {}) => {
   const onFilterDragOver = (filter) => {
     if (!draggedFilter.value || draggedFilter.value === filter) return;
 
+    moveFilter(filter);
+  };
+
+  const onFilterDragEnd = () => {
+    saveFilterOrder();
+    draggedFilter.value = null;
+  };
+
+  // Общая перестановка фильтров (мобильные устройства и десктоп).
+  const moveFilter = (filter) => {
+    if (!draggedFilter.value || draggedFilter.value === filter) return;
+
     const next = [...order.value];
 
     const fromIndex = next.indexOf(draggedFilter.value);
@@ -103,16 +118,13 @@ export const useFilterOrder = ({ exclude = [] } = {}) => {
     order.value = next;
   };
 
-  const onFilterDragEnd = () => {
-    saveFilterOrder();
-    draggedFilter.value = null;
-  };
-
   onMounted(loadFilterOrder);
 
   return {
     filterOrder,
     draggedFilter,
+    moveFilter,
+    saveFilterOrder,
     onFilterDragStart,
     onFilterDragOver,
     onFilterDragEnd,

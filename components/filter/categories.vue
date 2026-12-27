@@ -24,6 +24,7 @@ const emit = defineEmits([
   'pointerdown',
   'pointermove',
   'pointerup',
+  'pointercancel',
 ]);
 
 const {
@@ -79,6 +80,7 @@ const onSaved = async () => {
             @pointerdown='props.mobileDragHandle && emit("pointerdown", $event)'
             @pointermove='props.mobileDragHandle && emit("pointermove", $event)'
             @pointerup='props.mobileDragHandle && emit("pointerup", $event)'
+            @pointercancel='props.mobileDragHandle && emit("pointercancel", $event)'
           >
             <IconGripVertical
               size='18'
@@ -125,22 +127,22 @@ const onSaved = async () => {
 </template>
 
 <style scoped>
-  .filter-drag-handle {
-    display: inline-flex;
-    align-items: center;
-    cursor: grab;
-  }
+.filter-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  cursor: grab;
+}
 
-  .filter-drag-handle:active {
-    cursor: grabbing;
-  }
-  
-  .filter-drag-handle-mobile {
-    cursor: grab;
-    touch-action: none;
-  }
+.filter-drag-handle:active {
+  cursor: grabbing;
+}
 
-  .filter-drag-handle-mobile:active {
-    cursor: grabbing;
-  }
+.filter-drag-handle-mobile {
+  cursor: grab;
+  touch-action: none;
+}
+
+.filter-drag-handle-mobile:active {
+  cursor: grabbing;
+}
 </style>
