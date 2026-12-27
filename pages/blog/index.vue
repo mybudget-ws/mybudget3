@@ -6,6 +6,7 @@ const { posts } = useBlog();
 useSeoMeta({
   title: 'Новости и обновления — MyBudget',
   description: 'Новости, обновления и развитие MyBudget.',
+  robots: 'index, follow',
 });
 
 const formatDate = (date) => {
