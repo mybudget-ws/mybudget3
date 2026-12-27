@@ -1,5 +1,6 @@
-// nuxt.config.ts
-// https://nuxt.com/docs/api/configuration/nuxt-config
+import { readdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+
 export default defineNuxtConfig({
   compatibilityDate: '2025-05-15',
   devtools: { enabled: true },
@@ -7,9 +8,6 @@ export default defineNuxtConfig({
     '@nuxtjs/sitemap',
     '@nuxt/eslint',
   ],
-  // css: [
-  //   "~/assets/main.css",
-  // ],
   plugins: [{ src: '~/plugins/tabler.client.ts', mode: 'client' }],
   runtimeConfig: {
     public: {
@@ -22,7 +20,12 @@ export default defineNuxtConfig({
       htmlAttrs: { lang: 'ru' },
       meta: [
         { charset: 'utf-8' },
-        { name: 'viewport', content: 'width=device-width, initial-scale=1' }
+        { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+        {
+          name: 'robots',
+          content: 'noindex, follow',
+          key: 'robots',
+        },
       ],
       link: [
         {
@@ -34,31 +37,36 @@ export default defineNuxtConfig({
           href: '/tabler-themes.css',
         }
       ],
-      script: [
-        {
-          // src: "/tabler.min.js",
-          // defer: true
-        }
-      ]
+      script: []
     },
     baseURL: '/',
   },
-  ssr: false, // true
+  ssr: false,
   experimental: {
     defaults: {
-      // https://nuxt.com/docs/api/components/nuxt-link#in-nuxt-config
       nuxtLink: {
         trailingSlash: 'append',
       },
     },
   },
   site: {
-    url: "https://3.mybudget.ws",
+    url: 'https://mybudget.ws',
     trailingSlash: true,
   },
-  // https://nuxtseo.com/docs/sitemap/api/config
-  // https://github.com/nuxt-modules/sitemap/blob/main/src/runtime/types.ts
   sitemap: {
     xsl: false,
+    excludeAppSources: true,
+    urls: async () => {
+      const blogDirectory = resolve('content/blog');
+      const files: string[] = await readdir(blogDirectory);
+
+      return [
+        '/',
+        '/blog/',
+        ...files
+          .filter(file => file.endsWith('.md'))
+          .map(file => `/blog/${file.replace(/\.md$/, '')}/`),
+      ];
+    },
   },
 })
