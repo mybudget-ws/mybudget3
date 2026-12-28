@@ -1,6 +1,7 @@
 <script setup>
 import api from '~/lib/api';
 import { useAuth } from '~/composables/use_auth';
+import { MIN_PASSWORD_LENGTH } from '~/lib/consts';
 
 const { token } = useAuth();
 
@@ -56,8 +57,8 @@ const onSubmit = async () => {
   saveError.value = '';
   saveSuccess.value = false;
 
-  if (newPassword.value.length < 6) {
-    showError('Пароль должен содержать минимум 6 символов');
+  if (newPassword.value.length < MIN_PASSWORD_LENGTH) {
+    showError(`Пароль должен содержать минимум ${MIN_PASSWORD_LENGTH} символов`);
     return;
   }
 
@@ -110,11 +111,11 @@ const onSubmit = async () => {
                 type='password'
                 class='form-control'
                 placeholder='Новый пароль'
-                minlength='6'
+                :minlength='MIN_PASSWORD_LENGTH'
                 required
               >
               <div class='form-hint fs-5 mt-1'>
-                Минимум 6 символов
+                Минимум {{ MIN_PASSWORD_LENGTH }} символов
               </div>
             </div>
             <div class='col-12'>
