@@ -21,6 +21,7 @@ const emit = defineEmits([
   'pointerdown',
   'pointermove',
   'pointerup',
+  'pointercancel',
 ]);
 
 const isLoading = ref(true);
@@ -342,6 +343,7 @@ onMounted(async () => {
           @pointerdown='props.mobileDragHandle && emit("pointerdown", $event)'
           @pointermove='props.mobileDragHandle && emit("pointermove", $event)'
           @pointerup='props.mobileDragHandle && emit("pointerup", $event)'
+          @pointercancel='props.mobileDragHandle && emit("pointercancel", $event)'
         >
           <IconGripVertical
             size='18'

@@ -23,31 +23,20 @@ const emit = defineEmits([
   'properties-change',
 ]);
 
-const FILTERS_STORAGE_KEY = 'transactions-filters-order';
-
-const baseFilterOrder = [
-  'period',
-  'kinds',
-  'accounts',
-  'categories',
-  'projects',
-  'properties',
-];
-
-const getDefaultFilterOrder = () => (
-  props.showPeriod
-    ? baseFilterOrder
-    : baseFilterOrder.filter((filter) => filter !== 'period')
-);
-
-const filterOrder = ref(getDefaultFilterOrder());
-
-const draggedFilter = ref(null);
-const dragStartY = ref(0);
-const dragOffsetY = ref(0);
-const isDragging = ref(false);
+const {
+  filterOrder,
+  draggedFilter,
+  moveFilter,
+  saveFilterOrder,
+} = useFilterOrder({
+  exclude: props.showPeriod ? [] : ['period'],
+});
 
 const filterElements = new Map();
+const modalBody = ref(null);
+
+let activePointerId = null;
+let activeHandle = null;
 
 const setFilterElement = (filter, element) => {
   if (element) {
@@ -57,39 +46,13 @@ const setFilterElement = (filter, element) => {
   }
 };
 
-const loadFilterOrder = () => {
-  if (!import.meta.client) return;
-
-  const defaults = getDefaultFilterOrder();
-
-  try {
-    const saved = JSON.parse(
-      localStorage.getItem(FILTERS_STORAGE_KEY)
-    );
-
-    if (!Array.isArray(saved)) return;
-
-    const valid = saved.filter((key) => defaults.includes(key));
-    const missing = defaults.filter((key) => !valid.includes(key));
-
-    filterOrder.value = [...valid, ...missing];
-  } catch {
-    filterOrder.value = [...defaults];
-  }
-};
-
-const saveFilterOrder = () => {
-  if (!import.meta.client) return;
-
-  localStorage.setItem(
-    FILTERS_STORAGE_KEY,
-    JSON.stringify(filterOrder.value)
-  );
-};
-
 const getFilterAtPoint = (y) => {
-  for (const [filter, element] of filterElements) {
+  for (const filter of filterOrder.value) {
     if (filter === draggedFilter.value) continue;
+
+    const element = filterElements.get(filter);
+
+    if (!element) continue;
 
     const rect = element.getBoundingClientRect();
 
@@ -101,83 +64,94 @@ const getFilterAtPoint = (y) => {
   return null;
 };
 
-const moveFilter = (filter) => {
-  if (!draggedFilter.value || draggedFilter.value === filter) return;
+const autoScroll = (y) => {
+  const element = modalBody.value;
 
-  const order = [...filterOrder.value];
+  if (!element) return;
 
-  const fromIndex = order.indexOf(draggedFilter.value);
-  const toIndex = order.indexOf(filter);
+  const rect = element.getBoundingClientRect();
+  const edgeSize = 60;
+  const maxSpeed = 14;
 
-  if (fromIndex === -1 || toIndex === -1) return;
-
-  const [moved] = order.splice(fromIndex, 1);
-  order.splice(toIndex, 0, moved);
-
-  filterOrder.value = order;
-};
-
-const onPointerDown = (filter, event) => {
-  if (event.pointerType === 'mouse' && event.button !== 0) return;
-
-  draggedFilter.value = filter;
-  dragStartY.value = event.clientY;
-  dragOffsetY.value = 0;
-  isDragging.value = false;
-
-  event.currentTarget.setPointerCapture(event.pointerId);
+  if (y < rect.top + edgeSize) {
+    const distance = rect.top + edgeSize - y;
+    element.scrollTop -= Math.min(maxSpeed, Math.ceil(distance / 4));
+  } else if (y > rect.bottom - edgeSize) {
+    const distance = y - (rect.bottom - edgeSize);
+    element.scrollTop += Math.min(maxSpeed, Math.ceil(distance / 4));
+  }
 };
 
 const onPointerMove = (event) => {
+  if (activePointerId !== event.pointerId) return;
   if (!draggedFilter.value) return;
 
-  const distance = event.clientY - dragStartY.value;
+  event.preventDefault();
 
-  if (!isDragging.value && Math.abs(distance) < 6) {
-    return;
-  }
-
-  isDragging.value = true;
-  dragOffsetY.value = distance;
+  autoScroll(event.clientY);
 
   const filter = getFilterAtPoint(event.clientY);
 
   if (filter) {
     moveFilter(filter);
   }
-
-  event.preventDefault();
 };
 
-const onPointerUp = (event) => {
-  if (!draggedFilter.value) return;
+const finishDragging = (event) => {
+  if (activePointerId !== event.pointerId) return;
 
-  if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-    event.currentTarget.releasePointerCapture(event.pointerId);
-  }
+  saveFilterOrder();
 
-  if (isDragging.value) {
-    saveFilterOrder();
+  if (activeHandle?.hasPointerCapture(event.pointerId)) {
+    activeHandle.releasePointerCapture(event.pointerId);
   }
 
   draggedFilter.value = null;
-  dragOffsetY.value = 0;
-  isDragging.value = false;
+  activePointerId = null;
+  activeHandle = null;
+
+  window.removeEventListener('pointermove', onPointerMove);
+  window.removeEventListener('pointerup', finishDragging);
+  window.removeEventListener('pointercancel', finishDragging);
 };
 
-const filterStyle = (filter) => {
-  if (draggedFilter.value !== filter) {
-    return undefined;
+const onPointerDown = (filter, event) => {
+  if (activePointerId !== null) return;
+  if (event.pointerType === 'mouse' && event.button !== 0) return;
+
+  const handle = event.target.closest('.filter-drag-handle');
+
+  if (!handle) return;
+
+  activePointerId = event.pointerId;
+  activeHandle = handle;
+
+  draggedFilter.value = filter;
+
+  event.preventDefault();
+
+  handle.setPointerCapture(event.pointerId);
+
+  window.addEventListener('pointermove', onPointerMove, { passive: false });
+  window.addEventListener('pointerup', finishDragging);
+  window.addEventListener('pointercancel', finishDragging);
+};
+
+onUnmounted(() => {
+  if (
+    activePointerId !== null &&
+    activeHandle?.hasPointerCapture(activePointerId)
+  ) {
+    activeHandle.releasePointerCapture(activePointerId);
   }
 
-  return {
-    transform: `translateY(${dragOffsetY.value}px)`,
-    zIndex: 10,
-  };
-};
+  window.removeEventListener('pointermove', onPointerMove);
+  window.removeEventListener('pointerup', finishDragging);
+  window.removeEventListener('pointercancel', finishDragging);
 
-onMounted(() => {
-  loadFilterOrder();
+  draggedFilter.value = null;
+  activePointerId = null;
+  activeHandle = null;
 });
 </script>
 
@@ -193,7 +167,7 @@ onMounted(() => {
       />
     </div>
 
-    <div class='modal-body'>
+    <div ref='modalBody' class='modal-body'>
       <div class='row'>
         <div class='col-12'>
           <div
@@ -201,17 +175,11 @@ onMounted(() => {
             :key='filter'
             :ref='(element) => setFilterElement(filter, element)'
             class='mobile-filter-item'
-            :class='{
-              "mobile-filter-item-dragging": draggedFilter === filter,
-            }'
-            :style='filterStyle(filter)'
           >
             <FilterPeriod
               v-if='props.showPeriod && filter === "period"'
               :mobile-drag-handle='true'
               @pointerdown='onPointerDown("period", $event)'
-              @pointermove='onPointerMove'
-              @pointerup='onPointerUp'
             />
 
             <FilterKinds
@@ -220,8 +188,6 @@ onMounted(() => {
               :mobile-drag-handle='true'
               @update:items='emit("kinds-change", $event)'
               @pointerdown='onPointerDown("kinds", $event)'
-              @pointermove='onPointerMove'
-              @pointerup='onPointerUp'
             />
 
             <FilterAccounts
@@ -230,8 +196,6 @@ onMounted(() => {
               :mobile-drag-handle='true'
               @update:items='emit("accounts-change", $event)'
               @pointerdown='onPointerDown("accounts", $event)'
-              @pointermove='onPointerMove'
-              @pointerup='onPointerUp'
             />
 
             <FilterCategories
@@ -239,8 +203,6 @@ onMounted(() => {
               :mobile-drag-handle='true'
               @update:items='emit("categories-change", $event)'
               @pointerdown='onPointerDown("categories", $event)'
-              @pointermove='onPointerMove'
-              @pointerup='onPointerUp'
             />
 
             <FilterProjects
@@ -248,8 +210,6 @@ onMounted(() => {
               :mobile-drag-handle='true'
               @update:items='emit("projects-change", $event)'
               @pointerdown='onPointerDown("projects", $event)'
-              @pointermove='onPointerMove'
-              @pointerup='onPointerUp'
             />
 
             <FilterProperties
@@ -257,8 +217,6 @@ onMounted(() => {
               :mobile-drag-handle='true'
               @update:items='emit("properties-change", $event)'
               @pointerdown='onPointerDown("properties", $event)'
-              @pointermove='onPointerMove'
-              @pointerup='onPointerUp'
             />
           </div>
         </div>
@@ -280,11 +238,5 @@ onMounted(() => {
 <style scoped>
 .mobile-filter-item {
   position: relative;
-  transition: transform 0.15s ease;
-}
-
-.mobile-filter-item-dragging {
-  transition: none;
-  opacity: 0.8;
 }
 </style>
