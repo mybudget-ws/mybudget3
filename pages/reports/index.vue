@@ -452,6 +452,7 @@ const chartOptions = computed(() => ({
                     is-sign
                     is-color
                     :value='account.change'
+                    :currency='selectedCurrency'
                   />
                 </div>
 
