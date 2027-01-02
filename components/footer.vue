@@ -1,5 +1,5 @@
 <script setup>
-const appConfig = useAppConfig()
+const appConfig = useAppConfig();
 </script>
 
 <template>
@@ -19,7 +19,7 @@ const appConfig = useAppConfig()
         </div>
         <div class='col-lg-auto ms-lg-auto'>
           <ul class='list-inline list-inline-dots mb-0'>
-            <li class='list-inline-item'>
+            <li class='list-inline-item ms-1'>
               <NuxtLink to='/terms' class='link-secondary'>
                 Пользовательское соглашение
               </NuxtLink>
