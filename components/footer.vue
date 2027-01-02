@@ -1,6 +1,4 @@
 <script setup>
-import { IconDeviceGamepad2Filled } from '@tabler/icons-vue';
-
 const appConfig = useAppConfig();
 </script>
 
@@ -21,11 +19,6 @@ const appConfig = useAppConfig();
         </div>
         <div class='col-lg-auto ms-lg-auto'>
           <ul class='list-inline list-inline-dots mb-0'>
-            <li class='list-inline-item'>
-              <NuxtLink to='/games' class='link-secondary'>
-                <IconDeviceGamepad2Filled size='18' />
-              </NuxtLink>
-            </li>
             <li class='list-inline-item ms-1'>
               <NuxtLink to='/terms' class='link-secondary'>
                 Пользовательское соглашение

@@ -1,8 +1,19 @@
 <script setup>
-import { IconPlayerPlayFilled, IconPlayerPauseFilled, IconRefresh, IconArrowLeft, IconArrowRight, IconArrowDown, IconRotateClockwise, IconChevronsDown } from '@tabler/icons-vue';
+import {
+  IconPlayerPlayFilled,
+  IconPlayerPauseFilled,
+  IconRefresh,
+  IconArrowLeft,
+  IconArrowRight,
+  IconArrowDown,
+  IconArrowUp,
+  IconRotateClockwise,
+  IconChevronsDown,
+} from '@tabler/icons-vue';
 
 const WIDTH = 10;
 const HEIGHT = 20;
+const BEST_KEY = 'tetris-best-score';
 
 const SHAPES = {
   I: [[1, 1, 1, 1]],
@@ -36,12 +47,19 @@ const current = ref(null);
 const next = ref(null);
 
 const score = ref(0);
+const best = ref(0);
 const lines = ref(0);
 const level = ref(1);
 
 const status = ref('ready');
 
+const clearingRows = ref([]);
+const isHardDropping = ref(false);
+const gameId = ref(0);
+
 const dropInterval = computed(() => Math.max(80, 800 - (level.value - 1) * 65));
+
+const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 const createPiece = (type) => {
   const shape = SHAPES[type];
@@ -89,31 +107,57 @@ const rotateShape = (shape) => {
   );
 };
 
+const canControl = () =>
+  status.value === 'playing' &&
+  current.value !== null &&
+  !isHardDropping.value;
+
+// Возвращает true, только если фигура действительно сдвинулась
 const move = (dx, dy) => {
-  if (status.value !== 'playing' || !current.value) return;
+  if (!canControl()) return false;
 
   if (!collision(current.value, current.value.x + dx, current.value.y + dy)) {
     current.value.x += dx;
     current.value.y += dy;
-  } else if (dy > 0) {
+    return true;
+  }
+
+  if (dy > 0) {
     lockPiece();
+  }
+
+  return false;
+};
+
+const softDrop = () => {
+  if (move(0, 1)) {
+    score.value += 1;
   }
 };
 
 const rotate = () => {
-  if (status.value !== 'playing' || !current.value) return;
+  if (!canControl()) return;
 
-  const rotated = rotateShape(current.value.shape);
+  const piece = current.value;
+  const rotated = rotateShape(piece.shape);
 
-  if (!collision(current.value, current.value.x, current.value.y, rotated)) {
-    current.value.shape = rotated;
+  // Если у стены или блока тесно, пробуем отодвинуть фигуру по горизонтали
+  const offset = [0, -1, 1, -2, 2].find(
+    dx => !collision(piece, piece.x + dx, piece.y, rotated),
+  );
+
+  if (offset !== undefined) {
+    piece.x += offset;
+    piece.shape = rotated;
   }
 };
 
-const lockPiece = () => {
+const lockPiece = async () => {
   const piece = current.value;
 
   if (!piece) return;
+
+  const session = gameId.value;
 
   piece.shape.forEach((row, dy) => {
     row.forEach((cell, dx) => {
@@ -128,33 +172,51 @@ const lockPiece = () => {
     });
   });
 
-  clearLines();
-  spawnPiece();
+  current.value = null;
+
+  const fullRows = board.value
+    .map((row, index) => row.every(cell => cell !== null) ? index : -1)
+    .filter(index => index !== -1);
+
+  if (fullRows.length) {
+    clearingRows.value = fullRows;
+
+    await delay(180);
+
+    if (gameId.value !== session) return;
+
+    const remaining = board.value.filter(
+      (_, index) => !fullRows.includes(index),
+    );
+
+    board.value = [
+      ...Array.from(
+        { length: fullRows.length },
+        () => Array(WIDTH).fill(null),
+      ),
+      ...remaining,
+    ];
+
+    const points = [0, 100, 300, 500, 800];
+
+    score.value += points[fullRows.length] * level.value;
+    lines.value += fullRows.length;
+    level.value = Math.floor(lines.value / 10) + 1;
+
+    clearingRows.value = [];
+  }
+
+  if (gameId.value === session) {
+    spawnPiece();
+  }
 };
 
-const clearLines = () => {
-  const remaining = board.value.filter(
-    row => row.some(cell => cell === null),
-  );
+const hardDrop = async () => {
+  if (!canControl()) return;
 
-  const cleared = HEIGHT - remaining.length;
+  const session = gameId.value;
 
-  if (!cleared) return;
-
-  board.value = [
-    ...Array.from({ length: cleared }, () => Array(WIDTH).fill(null)),
-    ...remaining,
-  ];
-
-  const points = [0, 100, 300, 500, 800];
-
-  score.value += points[cleared] * level.value;
-  lines.value += cleared;
-  level.value = Math.floor(lines.value / 10) + 1;
-};
-
-const hardDrop = () => {
-  if (status.value !== 'playing' || !current.value) return;
+  isHardDropping.value = true;
 
   let distance = 0;
 
@@ -164,10 +226,22 @@ const hardDrop = () => {
   }
 
   score.value += distance * 2;
+
+  await delay(110);
+
+  if (gameId.value !== session) return;
+
+  isHardDropping.value = false;
+
   lockPiece();
 };
 
 const startGame = () => {
+  gameId.value++;
+
+  clearingRows.value = [];
+  isHardDropping.value = false;
+
   board.value = emptyBoard();
   score.value = 0;
   lines.value = 0;
@@ -188,63 +262,63 @@ const togglePause = () => {
 };
 
 const handleKeydown = (event) => {
-  const keys = [
-    'ArrowLeft',
-    'ArrowRight',
-    'ArrowDown',
-    'ArrowUp',
-    ' ',
-    'p',
-    'P',
-  ];
+  // Не перехватываем системные сочетания (Ctrl+P и т. п.)
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
 
-  if (!keys.includes(event.key)) return;
+  // Вне игры клавиши должны работать как обычно (прокрутка, кнопки)
+  if (status.value !== 'playing' && status.value !== 'paused') return;
+
+  // event.code не зависит от раскладки: пауза работает и на русской
+  const isPause = event.code === 'KeyP';
+  const keys = ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', ' '];
+
+  if (!isPause && !keys.includes(event.key)) return;
 
   event.preventDefault();
 
-  if (event.key === 'p' || event.key === 'P') {
-    togglePause();
+  if (isPause) {
+    if (!event.repeat) togglePause();
     return;
   }
-
-  if (status.value !== 'playing') return;
 
   switch (event.key) {
     case 'ArrowLeft':
       move(-1, 0);
       break;
+
     case 'ArrowRight':
       move(1, 0);
       break;
+
     case 'ArrowDown':
-      move(0, 1);
-      score.value += 1;
+      softDrop();
       break;
+
     case 'ArrowUp':
       rotate();
       break;
+
     case ' ':
-      hardDrop();
+      // Удержание пробела не должно сбрасывать фигуры одну за другой
+      if (!event.repeat) hardDrop();
       break;
   }
 };
 
-const displayedBoard = computed(() => {
+// Падающая фигура рисуется в тех же клетках, что и поле,
+// поэтому расстояния между квадратиками всегда одинаковые
+const displayBoard = computed(() => {
   const result = board.value.map(row => [...row]);
-
-  if (!current.value) return result;
-
   const piece = current.value;
+
+  if (!piece) return result;
 
   piece.shape.forEach((row, dy) => {
     row.forEach((cell, dx) => {
-      if (!cell) return;
-
-      const x = piece.x + dx;
       const y = piece.y + dy;
 
-      if (y >= 0 && y < HEIGHT && x >= 0 && x < WIDTH) {
-        result[y][x] = piece.type;
+      if (cell && result[y]) {
+        result[y][piece.x + dx] = piece.type;
       }
     });
   });
@@ -271,8 +345,20 @@ const nextPreview = computed(() => {
   );
 });
 
+watch(score, (value) => {
+  if (value <= best.value) return;
+
+  best.value = value;
+
+  try {
+    localStorage.setItem(BEST_KEY, String(value));
+  } catch {
+    // хранилище недоступно: рекорд живёт до перезагрузки страницы
+  }
+});
+
 watch(
-  [status, dropInterval],
+  [status, dropInterval, gameId],
   ([newStatus, interval], _, onCleanup) => {
     if (newStatus !== 'playing') return;
 
@@ -283,10 +369,19 @@ watch(
 );
 
 onMounted(() => {
+  try {
+    best.value = Number(localStorage.getItem(BEST_KEY)) || 0;
+  } catch {
+    best.value = 0;
+  }
+
   window.addEventListener('keydown', handleKeydown);
 });
 
 onUnmounted(() => {
+  // Останавливаем отложенные действия после ухода со страницы
+  gameId.value++;
+  status.value = 'ready';
   window.removeEventListener('keydown', handleKeydown);
 });
 </script>
@@ -295,26 +390,29 @@ onUnmounted(() => {
   <div class='game-page'>
     <div class='game-header'>
       <div>
-        <h1 class='h2 mb-1'>Тетрис</h1>
-        <div class='text-secondary'>
-          Классическая игра
-        </div>
+        <NuxtLink
+          to='/games'
+          class='btn btn-ghost-secondary btn-sm'
+        >
+          <IconArrowLeft size='18' />
+          Назад
+        </NuxtLink>
       </div>
 
       <div class='d-flex gap-2'>
         <button
-          v-if='status === &apos;playing&apos; || status === &apos;paused&apos;'
+          v-if='status === "playing" || status === "paused"'
           class='btn btn-outline-secondary'
-          @click='togglePause'
+          @click='togglePause(); $event.currentTarget.blur()'
         >
-          <IconPlayerPauseFilled v-if='status === &apos;playing&apos;' size='18' />
+          <IconPlayerPauseFilled v-if='status === "playing"' size='18' />
           <IconPlayerPlayFilled v-else size='18' />
           <span class='d-none d-sm-inline ms-1'>
             {{ status === 'playing' ? 'Пауза' : 'Продолжить' }}
           </span>
         </button>
 
-        <button class='btn btn-primary' @click='startGame'>
+        <button class='btn btn-primary' @click='startGame(); $event.currentTarget.blur()'>
           <IconRefresh size='18' />
           <span class='ms-1'>
             {{ status === 'ready' ? 'Начать игру' : 'Заново' }}
@@ -327,9 +425,10 @@ onUnmounted(() => {
       <div class='game-board-wrapper'>
         <div class='game-board'>
           <div
-            v-for='(row, y) in displayedBoard'
+            v-for='(row, y) in displayBoard'
             :key='y'
             class='game-row'
+            :class='{ clearing: clearingRows.includes(y) }'
           >
             <div
               v-for='(cell, x) in row'
@@ -340,25 +439,25 @@ onUnmounted(() => {
             />
           </div>
 
-          <div v-if='status !== &apos;playing&apos;' class='game-overlay'>
-            <template v-if='status === &apos;ready&apos;'>
+          <div v-if='status !== "playing"' class='game-overlay'>
+            <template v-if='status === "ready"'>
               <h2>Тетрис</h2>
               <p>Готов к игре?</p>
             </template>
 
-            <template v-else-if='status === &apos;paused&apos;'>
+            <template v-else-if='status === "paused"'>
               <h2>Пауза</h2>
               <p>Игра приостановлена</p>
             </template>
 
             <template v-else>
               <h2>Игра окончена</h2>
-              <p>Ваш результат: {{ score }}</p>
+              <p>Ваш результат: {{ score.toLocaleString('ru-RU') }}</p>
             </template>
 
             <button
               class='btn btn-primary'
-              @click='status === &apos;paused&apos; ? togglePause() : startGame()'
+              @click='status === "paused" ? togglePause() : startGame()'
             >
               <IconPlayerPlayFilled size='18' />
               {{ status === 'paused' ? 'Продолжить' : 'Играть' }}
@@ -378,7 +477,7 @@ onUnmounted(() => {
         <div class='card'>
           <div class='card-body'>
             <div class='text-secondary small mb-1'>Рекорд</div>
-            <div class='h2 mb-0'>{{ score.toLocaleString('ru-RU') }}</div>
+            <div class='h2 mb-0'>{{ best.toLocaleString('ru-RU') }}</div>
           </div>
         </div>
 
@@ -403,6 +502,7 @@ onUnmounted(() => {
                   v-for='(cell, x) in row'
                   :key='x'
                   class='next-cell'
+                  :class='{ filled: cell }'
                   :style='cell ? { backgroundColor: COLORS[cell] } : {}'
                 />
               </div>
@@ -411,34 +511,69 @@ onUnmounted(() => {
         </div>
 
         <div class='game-controls d-none d-md-block'>
-          <div class='fw-semibold mb-2'>Управление</div>
-          <div><kbd>←</kbd> <kbd>→</kbd> Движение</div>
-          <div><kbd>↑</kbd> Поворот</div>
-          <div><kbd>↓</kbd> Ускорить</div>
-          <div><kbd>Space</kbd> Сбросить</div>
-          <div><kbd>P</kbd> Пауза</div>
+          <div class='fw-semibold mb-3'>
+            Управление
+          </div>
+
+          <div class='controls-list'>
+            <div class='control-item'>
+              <div class='control-keys'>
+                <kbd><IconArrowLeft size='14' /></kbd>
+                <kbd><IconArrowRight size='14' /></kbd>
+              </div>
+              <span>Движение</span>
+            </div>
+
+            <div class='control-item'>
+              <div class='control-keys'>
+                <kbd><IconArrowUp size='14' /></kbd>
+              </div>
+              <span>Поворот фигуры</span>
+            </div>
+
+            <div class='control-item'>
+              <div class='control-keys'>
+                <kbd><IconArrowDown size='14' /></kbd>
+              </div>
+              <span>Ускорить падение</span>
+            </div>
+
+            <div class='control-item'>
+              <div class='control-keys'>
+                <kbd>Space</kbd>
+              </div>
+              <span>Мгновенный сброс</span>
+            </div>
+
+            <div class='control-item'>
+              <div class='control-keys'>
+                <kbd>P</kbd>
+              </div>
+              <span>Пауза</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
 
     <div class='mobile-controls d-md-none'>
-      <button class='btn btn-outline-secondary' @click='move(-1, 0)'>
+      <button class='btn btn-outline-secondary' aria-label='Влево' @click='move(-1, 0)'>
         <IconArrowLeft size='22' />
       </button>
 
-      <button class='btn btn-outline-secondary' @click='move(0, 1)'>
+      <button class='btn btn-outline-secondary' aria-label='Вниз' @click='softDrop'>
         <IconArrowDown size='22' />
       </button>
 
-      <button class='btn btn-outline-secondary' @click='move(1, 0)'>
+      <button class='btn btn-outline-secondary' aria-label='Вправо' @click='move(1, 0)'>
         <IconArrowRight size='22' />
       </button>
 
-      <button class='btn btn-outline-secondary' @click='rotate'>
+      <button class='btn btn-outline-secondary' aria-label='Повернуть' @click='rotate'>
         <IconRotateClockwise size='22' />
       </button>
 
-      <button class='btn btn-primary' @click='hardDrop'>
+      <button class='btn btn-primary' aria-label='Сбросить' @click='hardDrop'>
         <IconChevronsDown size='22' />
       </button>
     </div>
@@ -468,8 +603,8 @@ onUnmounted(() => {
 }
 
 .game-board-wrapper {
-  width: min(100%, 340px);
-  flex-shrink: 0;
+  flex: 0 1 340px;
+  min-width: 0;
 }
 
 .game-board {
@@ -502,9 +637,33 @@ onUnmounted(() => {
 }
 
 .game-cell.filled,
-.next-cell:not(:empty) {
+.next-cell.filled {
   border: 1px solid #ffffff35;
   box-shadow: inset 0 0 5px #00000025;
+}
+
+.game-row.clearing .game-cell {
+  animation: line-clear 180ms ease-in forwards;
+}
+
+@keyframes line-clear {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+    filter: brightness(1);
+  }
+
+  35% {
+    opacity: 1;
+    transform: scale(1.05);
+    filter: brightness(2);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(0.1);
+    filter: brightness(2);
+  }
 }
 
 .game-overlay {
@@ -566,11 +725,42 @@ onUnmounted(() => {
   color: var(--tblr-secondary);
 }
 
-.game-controls kbd {
-  min-width: 24px;
-  display: inline-block;
-  text-align: center;
-  margin-right: 3px;
+.controls-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.control-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--tblr-secondary);
+}
+
+.control-keys {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.control-keys kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 26px;
+  padding: 0 7px;
+  line-height: 1;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tblr-body-color);
+  background: var(--tblr-bg-surface-secondary);
+  border: 1px solid var(--tblr-border-color);
+  border-radius: 5px;
+  box-shadow: 0 2px 0 var(--tblr-border-color);
 }
 
 .mobile-controls {
@@ -587,6 +777,8 @@ onUnmounted(() => {
   width: 48px;
   height: 48px;
   padding: 0;
+  /* без зума по двойному тапу при быстрых нажатиях */
+  touch-action: manipulation;
 }
 
 @media (max-width: 480px) {
@@ -599,7 +791,7 @@ onUnmounted(() => {
   }
 
   .game-board-wrapper {
-    width: min(100%, 280px);
+    flex-basis: 280px;
   }
 
   .game-sidebar {

@@ -12,6 +12,7 @@ import {
   IconTargetArrow,
   IconWallet,
   IconUserCircle,
+  IconDeviceGamepad,
 } from '@tabler/icons-vue';
 import { useDevice } from '~/composables/use_device';
 
@@ -120,6 +121,15 @@ watch(() => route.fullPath, closeMenu)
 
         <div class='navbar-nav flex-row order-md-last'>
           <div class='d-flex'>
+            <div class='nav-item me-2'>
+              <NuxtLink
+                v-tooltip='"Игры"'
+                to='/games'
+                class='nav-link px-0'
+              >
+                <IconDeviceGamepad size='22' stroke-width='1' />
+              </NuxtLink>
+            </div>
             <div class='nav-item me-2'>
               <NuxtLink
                 v-tooltip='"Включить темный режим"'
